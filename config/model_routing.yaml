@@ -12,9 +12,12 @@ models:
   groq/openai/gpt-oss-120b:
     max_tier: summary
     why: External API on a free tier. Sees only what the buyer could see anyway.
-  groq/llama-3.3-70b-versatile:
+  groq/openai/gpt-oss-20b:
     max_tier: summary
-    why: Second external model for the comparison run. Same limits as above.
+    why: Smaller, cheaper external model for the comparison run. Same limits as above.
+  groq/qwen/qwen3.8-27b:
+    max_tier: summary
+    why: Different model family for the comparison run. Same limits as above.
   ollama/llama3.1:
     max_tier: restricted
     why: Runs on the seller's own machine, so confidential text never leaves it.
