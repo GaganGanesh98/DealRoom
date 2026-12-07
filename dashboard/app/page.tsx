@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { ApiError, getApprovals, getDashboard } from "@/lib/api";
-import type { PendingAnswer } from "@/lib/types";
+import { ApiError, getAnswers, getApprovals, getDashboard } from "@/lib/api";
+import type { PendingAnswer, ReleasedAnswer } from "@/lib/types";
 import { byUrgency, formatAge, STATUS_LABEL } from "@/lib/view";
 import { decideAnswer, signOut } from "./actions";
 
@@ -15,6 +15,7 @@ export default async function DashboardPage() {
     throw error;
   }
   const approvals: PendingAnswer[] = view.side === "seller" ? await getApprovals() : [];
+  const answers: ReleasedAnswer[] = view.side === "buyer" ? await getAnswers() : [];
 
   return (
     <div className="space-y-8">
@@ -48,6 +49,20 @@ export default async function DashboardPage() {
                 <button name="approve" value="true" className="rounded bg-emerald-700 px-3 py-1 text-white">Approve</button>
                 <button name="approve" value="false" className="rounded bg-rose-700 px-3 py-1 text-white">Reject</button>
               </form>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {view.side === "buyer" && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Answers</h2>
+          {answers.length === 0 && <p className="text-sm text-slate-600">No answers released yet.</p>}
+          {answers.map((a) => (
+            <article key={a.question_id} className="space-y-1 rounded-lg bg-white p-4 shadow">
+              <p className="text-sm text-slate-500">{a.question_id}: {a.question}</p>
+              <p>{a.answer}</p>
+              <p className="text-xs text-slate-500">Sources: {a.citations.join(", ") || "none"}</p>
             </article>
           ))}
         </section>

@@ -26,3 +26,10 @@ export interface PendingAnswer {
   citations: string[];
   reasons: string[];
 }
+
+export interface ReleasedAnswer {
+  question_id: string;
+  question: string;
+  answer: string;
+  citations: string[];
+}

@@ -2,7 +2,7 @@
 // so browser JavaScript never sees it; the API checks the role on every request.
 import "server-only";
 import { cookies } from "next/headers";
-import type { DashboardView, PendingAnswer } from "./types";
+import type { DashboardView, PendingAnswer, ReleasedAnswer } from "./types";
 
 export const TOKEN_COOKIE = "dealroom_token";
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
@@ -27,6 +27,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const getDashboard = () => call<DashboardView>("/dashboard");
 export const getApprovals = () => call<PendingAnswer[]>("/approvals");
+// Reading released answers marks newly approved ones as delivered (audited by the API).
+export const getAnswers = () => call<ReleasedAnswer[]>("/answers");
 export const decide = (questionId: string, approve: boolean) =>
   call<{ status: string }>(`/approvals/${encodeURIComponent(questionId)}`, {
     method: "POST",
