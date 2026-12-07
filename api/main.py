@@ -9,9 +9,11 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from api.auth import User, require
+from api.webhook import router as webhook_router
 from workflow.store import NotAllowed, WorkflowStore, released_answers
 
 app = FastAPI(title="Deal Room API")
+app.include_router(webhook_router)
 
 
 def get_store() -> WorkflowStore:
