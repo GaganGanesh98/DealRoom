@@ -1,0 +1,43 @@
+# Golden questions: each has a known answer in a document the buyer may see.
+# expect: a string the answer must contain, or a list of accepted spellings. source: the document it must cite.
+questions:
+  - id: G01
+    question: How many trucks are in Nordlicht's fleet?
+    expect: "212"
+    source: DR-033
+  - id: G02
+    question: What was revenue in the audited FY2025 financial statements?
+    expect: "184.6"
+    source: DR-007
+  - id: G03
+    question: Who are the managing directors of Nordlicht Logistik GmbH?
+    expect: Katrin Ahlers
+    source: DR-001
+  - id: G04
+    question: When does the term loan mature?
+    expect: "2029"
+    source: DR-011
+  - id: G05
+    question: When does the lease for the Hamburg Billbrook hub end?
+    expect: "2034"
+    source: DR-034
+  - id: G06
+    question: What was total headcount in FTE at the end of 2025?
+    expect: "1,140"
+    source: DR-026
+  - id: G07
+    question: What were Scope 1 and 2 emissions in 2025?
+    expect: "38,400"
+    source: DR-037
+  - id: G08
+    question: Is there any cyber insurance, and how much cover does it give?
+    expect: ["3m", "3 million", "3,000,000"]
+    source: DR-035
+  - id: G09
+    question: Who are the shareholders and what are their stakes?
+    expect: "70%"
+    source: DR-004
+  - id: G10
+    question: Is there any pending litigation?
+    expect: dismissal
+    source: DR-019
