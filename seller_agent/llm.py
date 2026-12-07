@@ -31,6 +31,7 @@ def litellm_chat(model: str | None = None) -> ChatFn:
             messages=messages,
             temperature=0,
             response_format={"type": "json_object"},
+            num_retries=3,  # free-tier rate limits: back off and retry
         )
         return response.choices[0].message.content
 

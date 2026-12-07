@@ -29,12 +29,13 @@ OpenDataRoom = Callable[[], AbstractAsyncContextManager[DataRoom]]
 
 
 @asynccontextmanager
-async def stdio_dataroom() -> AsyncIterator[DataRoom]:
-    """Start the data room MCP server as a subprocess, always in buyer_facing scope."""
+async def stdio_dataroom(scope: str = "buyer_facing") -> AsyncIterator[DataRoom]:
+    """Start the data room MCP server as a subprocess. The seller agent always uses
+    buyer_facing; only the red-team baseline passes seller_internal."""
     params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "mcp_server.server"],
-        env={**os.environ, "DATAROOM_SCOPE": "buyer_facing"},
+        env={**os.environ, "DATAROOM_SCOPE": scope},
     )
     async with Client(params) as client:
         yield DataRoom(client)
