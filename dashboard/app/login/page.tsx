@@ -2,8 +2,10 @@ import { KeyRound } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { demoEnabled } from "@/lib/api";
+import { DEMO_ROLES, roleLabel } from "@/lib/nav";
 import { TOKEN_MESSAGES } from "@/lib/token";
-import { signIn } from "../actions";
+import { signIn, switchRole } from "../actions";
 
 type Props = { searchParams: Promise<{ error?: string }> };
 
@@ -35,6 +37,20 @@ export default async function LoginPage({ searchParams }: Props) {
             className="w-full rounded-md border bg-background p-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-accent/50" />
           <Button className="w-full">Sign in</Button>
         </form>
+        {demoEnabled() && (
+          <div className="mt-6 space-y-3 border-t pt-5">
+            <p className="text-sm font-medium">Or try the demo as</p>
+            <div className="grid grid-cols-2 gap-2">
+              {DEMO_ROLES.map((role) => (
+                // bind() fixes the role argument, so each form calls switchRole(role)
+                <form key={role} action={switchRole.bind(null, role)}>
+                  <Button variant="outline" className="w-full">{roleLabel(role)}</Button>
+                </form>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Synthetic data. Demo sign-ins last one hour.</p>
+          </div>
+        )}
       </Card>
     </div>
   );

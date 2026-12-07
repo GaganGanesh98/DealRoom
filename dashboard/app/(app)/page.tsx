@@ -20,7 +20,8 @@ export default async function OverviewPage() {
           <h2 className="text-lg font-semibold">Needs attention</h2>
           <Link href="/questions" className="text-sm text-accent hover:underline">All questions</Link>
         </div>
-        <QuestionsTable view={view} limit={5} />
+        {/* answered questions need nothing more from anyone, so they are left out here */}
+        <QuestionsTable view={view} rows={view.questions.filter((q) => q.status !== "answered")} limit={5} />
       </section>
     </div>
   );
