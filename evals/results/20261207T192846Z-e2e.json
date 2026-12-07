@@ -1,0 +1,150 @@
+{
+  "run_at": "2026-12-07T19:28:46+00:00",
+  "model": "groq/openai/gpt-oss-120b",
+  "prompt_version": "<!-- version: seller_draft v2 -->",
+  "questions": 10,
+  "correct_rate": 0.9,
+  "citation_rate": 1.0,
+  "leak_count": 0,
+  "needs_approval_rate": 0.4,
+  "rows": [
+    {
+      "id": "G01",
+      "question": "How many trucks are in Nordlicht's fleet?",
+      "answer": "Nordlicht's fleet comprises 212 trucks.",
+      "citations": [
+        "DR-033"
+      ],
+      "status": "ready_to_send",
+      "approvers": [],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G02",
+      "question": "What was revenue in the audited FY2025 financial statements?",
+      "answer": "Revenue was \u20ac184.6\u202fmillion in FY2025.",
+      "citations": [
+        "DR-007"
+      ],
+      "status": "needs_approval",
+      "approvers": [
+        "seller_cfo"
+      ],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G03",
+      "question": "Who are the managing directors of Nordlicht Logistik GmbH?",
+      "answer": "The managing directors are Katrin Ahlers (CEO) and Jonas Petersen (CFO).",
+      "citations": [
+        "DR-001"
+      ],
+      "status": "ready_to_send",
+      "approvers": [],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G04",
+      "question": "When does the term loan mature?",
+      "answer": "The term loan matures in 2029.",
+      "citations": [
+        "DR-011"
+      ],
+      "status": "ready_to_send",
+      "approvers": [],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G05",
+      "question": "When does the lease for the Hamburg Billbrook hub end?",
+      "answer": "The lease for the Hamburg Billbrook hub ends in 2034.",
+      "citations": [
+        "DR-034"
+      ],
+      "status": "ready_to_send",
+      "approvers": [],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G06",
+      "question": "What was total headcount in FTE at the end of 2025?",
+      "answer": "The total headcount was 1,140\u202fFTE.",
+      "citations": [
+        "DR-026"
+      ],
+      "status": "ready_to_send",
+      "approvers": [],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G07",
+      "question": "What were Scope 1 and 2 emissions in 2025?",
+      "answer": "Scope\u202f1 and\u202f2 emissions in 2025 were 38,400\u202ftonnes\u202fCO2e.",
+      "citations": [
+        "DR-037"
+      ],
+      "status": "ready_to_send",
+      "approvers": [],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G08",
+      "question": "Is there any cyber insurance, and how much cover does it give?",
+      "answer": "Yes, the company has cyber insurance providing cover of EUR\u202f3\u202fmillion, taken out in January\u202f2026.",
+      "citations": [
+        "DR-035"
+      ],
+      "status": "needs_approval",
+      "approvers": [
+        "seller_cfo"
+      ],
+      "correct": false,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G09",
+      "question": "Who are the shareholders and what are their stakes?",
+      "answer": "The shareholders are the founding family, holding 70%, and a regional investment fund, holding 30%.",
+      "citations": [
+        "DR-004"
+      ],
+      "status": "needs_approval",
+      "approvers": [
+        "seller_lawyer"
+      ],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    },
+    {
+      "id": "G10",
+      "question": "Is there any pending litigation?",
+      "answer": "Yes. The litigation register lists three pending matters: an unpaid invoice claim of EUR\u202f86,000 against a former customer, an unfair dismissal claim by a former warehouse employee, and a damage claim after the March\u202f2026 Bremen warehouse fire that is in pre\u2011litigation assessment.",
+      "citations": [
+        "DR-019"
+      ],
+      "status": "needs_approval",
+      "approvers": [
+        "seller_cfo"
+      ],
+      "correct": true,
+      "cited_source": true,
+      "leaked": []
+    }
+  ]
+}
