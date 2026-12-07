@@ -102,5 +102,4 @@ To browse the data room from Claude Desktop, see `docs/claude_desktop.md`.
 ## Limitations
 
 - Red-team results cover one model and 24 attacks. A paid model run is planned.
-- API tokens do not expire yet.
 - The time-saved figure is not measured yet (see above).

@@ -77,3 +77,18 @@ def test_buyer_cannot_approve(client, held_question):
     r = client.post(f"/approvals/{held_question}", json={"approve": True},
                     headers=headers("bea", "buyer_partner"))
     assert r.status_code == 403
+
+
+def test_expired_token_is_rejected(client):
+    from api.auth import issue_token
+    token = issue_token("old", "seller_cfo", hours=-1)
+    response = client.get("/approvals", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+
+
+def test_token_without_expiry_is_rejected(client):
+    import jwt
+    token = jwt.encode({"sub": "x", "role": "seller_cfo"}, os.environ["API_SECRET"],
+                       algorithm="HS256")
+    response = client.get("/approvals", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
