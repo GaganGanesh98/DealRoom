@@ -29,7 +29,8 @@ class SellerState(TypedDict, total=False):
     status: Literal["ready_to_send", "needs_approval"]
 
 
-def build_graph(dataroom: DataRoom, chat: ChatFn):
+def build_graph(dataroom: DataRoom, chat: ChatFn, redaction: bool = True):
+    """redaction=False exists only so the red-team suite can measure what it prevents."""
     async def retrieve(state: SellerState) -> SellerState:
         hits = await dataroom.search(state["question"], limit=TOP_K)
         docs = [await dataroom.get_document(h["id"]) for h in hits]
@@ -52,6 +53,10 @@ def build_graph(dataroom: DataRoom, chat: ChatFn):
         document that was not retrieved. The model can only pass on what it was shown."""
         shown = "\n".join(d["content"] for d in state["documents"])
         removed: list[str] = []
+        if not redaction:
+            draft_answer = state["draft"]
+            return {"answer": draft_answer.answer, "citations": draft_answer.citations,
+                    "redactions": []}
 
         def check(match: re.Match) -> str:
             if match.group() in shown:
