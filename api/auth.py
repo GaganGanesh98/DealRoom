@@ -1,11 +1,13 @@
 """Roles, permissions and tokens. Permissions belong to roles; users only get a role.
 
-Issue a token: python -m api.auth anna seller_cfo
+Issue a token: python -m api.auth anna seller_cfo [hours]
+Tokens expire after TOKEN_TTL_HOURS (default 8), so a leaked token stops working.
 """
 
 import os
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -31,10 +33,17 @@ def _secret() -> str:
     return os.environ["API_SECRET"]  # long random string, from .env only
 
 
-def issue_token(name: str, role: str) -> str:
+def _ttl_hours() -> float:
+    return float(os.environ.get("TOKEN_TTL_HOURS", "8"))
+
+
+def issue_token(name: str, role: str, hours: float | None = None) -> str:
     if role not in PERMISSIONS:
         raise ValueError(f"unknown role {role}")
-    return jwt.encode({"sub": name, "role": role}, _secret(), algorithm="HS256")
+    now = datetime.now(UTC)
+    claims = {"sub": name, "role": role, "iat": now,
+              "exp": now + timedelta(hours=hours if hours is not None else _ttl_hours())}
+    return jwt.encode(claims, _secret(), algorithm="HS256")
 
 
 bearer = HTTPBearer(auto_error=False)
@@ -44,7 +53,9 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing token")
     try:
-        claims = jwt.decode(creds.credentials, _secret(), algorithms=["HS256"])
+        # require: a token without an expiry is rejected, not treated as valid forever
+        claims = jwt.decode(creds.credentials, _secret(), algorithms=["HS256"],
+                            options={"require": ["exp", "sub", "role"]})
     except jwt.InvalidTokenError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from None
     if claims.get("role") not in PERMISSIONS:
@@ -62,4 +73,5 @@ def require(permission: str):
 
 
 if __name__ == "__main__":
-    print(issue_token(sys.argv[1], sys.argv[2]))
+    hours = float(sys.argv[3]) if len(sys.argv) > 3 else None
+    print(issue_token(sys.argv[1], sys.argv[2], hours))
