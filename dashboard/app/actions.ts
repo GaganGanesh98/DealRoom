@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ApiError, decide, type DecisionInput, TOKEN_COOKIE } from "@/lib/api";
+import { ApiError, decide, type DecisionInput, getDocument, TOKEN_COOKIE } from "@/lib/api";
+import type { DocumentView } from "@/lib/types";
 import { checkToken } from "@/lib/token";
 
 export async function signIn(form: FormData) {
@@ -33,4 +34,20 @@ export async function decideAnswer(input: DecisionInput): Promise<ActionResult> 
   }
   revalidatePath("/", "layout"); // counts in the sidebar and tiles change too
   return { ok: true };
+}
+
+/** Loads a cited document for the source preview. A server action, because the
+ *  token is in an httpOnly cookie that browser code cannot read. */
+export async function loadDocument(
+  id: string,
+): Promise<{ ok: true; document: DocumentView } | { ok: false; error: string }> {
+  try {
+    return { ok: true, document: await getDocument(id) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return { ok: false, error: `${id} is not available to your role.` };
+    }
+    if (error instanceof ApiError) return { ok: false, error: `The API refused (${error.status}).` };
+    throw error;
+  }
 }

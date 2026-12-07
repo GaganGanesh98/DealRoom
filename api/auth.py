@@ -14,11 +14,12 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 PERMISSIONS: dict[str, set[str]] = {
-    "buyer_analyst": {"answers:read", "dashboard:read"},
-    "buyer_partner": {"answers:read", "questions:approve_batch", "dashboard:read"},
+    "buyer_analyst": {"answers:read", "dashboard:read", "documents:read"},
+    "buyer_partner": {"answers:read", "questions:approve_batch", "dashboard:read",
+                      "documents:read"},
     "seller_lawyer": {"approvals:read", "approvals:decide", "documents:set_access",
-                      "dashboard:read"},
-    "seller_cfo": {"approvals:read", "approvals:decide", "dashboard:read"},
+                      "dashboard:read", "documents:read"},
+    "seller_cfo": {"approvals:read", "approvals:decide", "dashboard:read", "documents:read"},
     "admin": {"users:manage"},
 }
 

@@ -33,3 +33,12 @@ export interface ReleasedAnswer {
   answer: string;
   citations: string[];
 }
+
+export interface DocumentView {
+  id: string;
+  title: string;
+  category: string;
+  access_level: "buyer_visible" | "summary_only" | "never_share";
+  content_kind: "full_text" | "summary"; // buyers get only the summary of summary_only documents
+  content: string;
+}

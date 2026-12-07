@@ -29,7 +29,7 @@ export default async function AnswersPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 <p className="leading-relaxed">{a.answer}</p>
-                <Citations ids={a.citations} />
+                <Citations ids={a.citations} answer={a.answer} />
               </CardContent>
             </Card>
           ))}
