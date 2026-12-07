@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
-  ApiError, decide, type DecisionInput, decideSummary, demoEnabled, demoToken, getDocument, getTrail,
-  type SummaryDecisionInput, TOKEN_COOKIE, uploadDocument,
+  ApiError, decide, type DecisionInput, decideSummary, demoEnabled, demoToken, driveConsentUrl, driveFiles,
+  driveImport, getDocument, getTrail, type SummaryDecisionInput, TOKEN_COOKIE, uploadDocument,
 } from "@/lib/api";
-import type { AuditEntry, DocumentView, UploadResult } from "@/lib/types";
+import type { AccessLevel, AuditEntry, DocumentView, DriveFile, UploadResult } from "@/lib/types";
 import { errorDetail } from "@/lib/upload";
 import { isDemoRole } from "@/lib/nav";
 import { checkToken } from "@/lib/token";
@@ -105,4 +105,41 @@ export async function decideSummaryAction(input: SummaryDecisionInput): Promise<
   }
   revalidatePath("/documents");
   return { ok: true };
+}
+
+/** Sends the browser to Google's consent page. Google sends it back to the API's
+ *  callback, which redirects to /documents/drive with a session id. */
+export async function connectDrive() {
+  let url: string;
+  try {
+    url = await driveConsentUrl();
+  } catch (error) {
+    if (error instanceof ApiError) redirect(`/documents/drive?error=${error.status === 403 ? "forbidden" : "setup"}`);
+    throw error;
+  }
+  redirect(url);
+}
+
+export async function listDrive(
+  session: string, folder: string, recursive = false,
+): Promise<{ ok: true; files: DriveFile[] } | { ok: false; error: string; expired: boolean }> {
+  try {
+    return { ok: true, files: await driveFiles(session, folder, recursive) };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: errorDetail(error.message), expired: error.status === 409 };
+    throw error;
+  }
+}
+
+export async function importDriveFile(
+  input: { session: string; fileId: string; accessLevel: AccessLevel; path: string },
+): Promise<{ ok: true; result: UploadResult } | { ok: false; error: string }> {
+  try {
+    const result = await driveImport(input);
+    revalidatePath("/documents");
+    return { ok: true, result };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: errorDetail(error.message) };
+    throw error;
+  }
 }

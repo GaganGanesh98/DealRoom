@@ -79,3 +79,12 @@ export interface SummaryReview {
   note: string | null; // why there is no draft
   created_at: string;
 }
+
+/** GET /integrations/google/files (api/drive.py). */
+export interface DriveFile {
+  id: string;
+  name: string; // Google Docs/Sheets carry the .docx/.xlsx they are exported as
+  path: string; // place inside the listed folder ("Finance/Q3.pdf") when listed recursively
+  size: number | null;
+  is_folder: boolean;
+}

@@ -32,7 +32,7 @@ class User:
     role: str
 
 
-def _secret() -> str:
+def api_secret() -> str:
     return os.environ["API_SECRET"]  # long random string, from .env only
 
 
@@ -46,7 +46,7 @@ def issue_token(name: str, role: str, hours: float | None = None) -> str:
     now = datetime.now(UTC)
     claims = {"sub": name, "role": role, "iat": now,
               "exp": now + timedelta(hours=hours if hours is not None else _ttl_hours())}
-    return jwt.encode(claims, _secret(), algorithm="HS256")
+    return jwt.encode(claims, api_secret(), algorithm="HS256")
 
 
 bearer = HTTPBearer(auto_error=False)
@@ -57,7 +57,7 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing token")
     try:
         # require: a token without an expiry is rejected, not treated as valid forever
-        claims = jwt.decode(creds.credentials, _secret(), algorithms=["HS256"],
+        claims = jwt.decode(creds.credentials, api_secret(), algorithms=["HS256"],
                             options={"require": ["exp", "sub", "role"]})
     except jwt.InvalidTokenError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from None

@@ -56,14 +56,25 @@ def upload_document(file: UploadFile = File(...), access_level: AccessLevel = Fo
                     embedder: Embedder = Depends(get_embedder),
                     summariser: Summariser | None = Depends(get_summariser)):
     """path: the file's place inside an uploaded folder ("Finance/Q3.pdf"), if any."""
+    check_uploads_allowed(user)
+    data = file.file.read(MAX_BYTES + 1)  # read one byte past the limit, never the whole stream
+    return add_document(user, embedder, summariser, filename=path or file.filename or "untitled",
+                        data=data, access_level=access_level, source="upload")
+
+
+def check_uploads_allowed(user: User) -> None:
     if user.name.startswith("demo_") and os.environ.get("DEMO_UPLOADS", "").lower() != "true":
         raise HTTPException(403, "uploads are switched off in the demo")
-    data = file.file.read(MAX_BYTES + 1)  # read one byte past the limit, never the whole stream
+
+
+def add_document(user: User, embedder: Embedder, summariser: Summariser | None, *,
+                 filename: str, data: bytes, access_level: AccessLevel, source: str) -> dict:
+    """Shared by file uploads and Drive imports: same checks, same audit rows."""
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         try:
-            result = ingest_upload(conn, embedder, filename=path or file.filename or "untitled",
-                                   data=data, access_level=access_level.value,
-                                   uploaded_by=user.name, role=user.role)
+            result = ingest_upload(conn, embedder, filename=filename, data=data,
+                                   access_level=access_level.value, uploaded_by=user.name,
+                                   role=user.role, source=source)
         except UploadRejected as rejected:
             raise HTTPException(rejected.status, rejected.reason) from None
         if result.access_level == AccessLevel.SUMMARY_ONLY:
