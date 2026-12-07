@@ -42,3 +42,12 @@ export interface DocumentView {
   content_kind: "full_text" | "summary"; // buyers get only the summary of summary_only documents
   content: string;
 }
+
+export interface AuditEntry {
+  at: string; // ISO timestamp
+  actor: string;
+  actor_role: string;
+  action: string; // question_received, documents_retrieved, answer_held_for_approval, ...
+  document_ids: string[];
+  detail: Record<string, unknown>;
+}

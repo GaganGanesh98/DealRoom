@@ -92,3 +92,22 @@ def test_token_without_expiry_is_rejected(client):
                        algorithm="HS256")
     response = client.get("/approvals", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
+
+
+def test_seller_reads_the_audit_trail_of_a_question(client, held_question):
+    entries = client.get(f"/questions/{held_question}/trail",
+                         headers=headers("anna", "seller_cfo")).json()
+    assert [e["action"] for e in entries] == [
+        "question_received", "documents_retrieved", "answer_held_for_approval"]
+    assert entries[1]["document_ids"] == ["DR-007"]
+
+
+def test_buyer_cannot_read_the_audit_trail(client, held_question):
+    response = client.get(f"/questions/{held_question}/trail",
+                          headers=headers("ben", "buyer_partner"))
+    assert response.status_code == 403
+
+
+def test_trail_of_unknown_question_is_404(client):
+    response = client.get("/questions/Q-0-0000/trail", headers=headers("anna", "seller_cfo"))
+    assert response.status_code == 404

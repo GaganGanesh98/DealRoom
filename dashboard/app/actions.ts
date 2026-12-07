@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ApiError, decide, type DecisionInput, getDocument, TOKEN_COOKIE } from "@/lib/api";
-import type { DocumentView } from "@/lib/types";
+import { ApiError, decide, type DecisionInput, getDocument, getTrail, TOKEN_COOKIE } from "@/lib/api";
+import type { AuditEntry, DocumentView } from "@/lib/types";
 import { checkToken } from "@/lib/token";
 
 export async function signIn(form: FormData) {
@@ -48,6 +48,18 @@ export async function loadDocument(
       return { ok: false, error: `${id} is not available to your role.` };
     }
     if (error instanceof ApiError) return { ok: false, error: `The API refused (${error.status}).` };
+    throw error;
+  }
+}
+
+/** Loads the audit trail of one question for the timeline. */
+export async function loadTrail(
+  questionId: string,
+): Promise<{ ok: true; entries: AuditEntry[] } | { ok: false; error: string }> {
+  try {
+    return { ok: true, entries: await getTrail(questionId) };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: `Could not load the trail (${error.status}).` };
     throw error;
   }
 }

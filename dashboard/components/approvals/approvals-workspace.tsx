@@ -16,11 +16,14 @@ export function ApprovalsWorkspace({ items }: { items: PendingAnswer[] }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(280px,340px)_1fr]">
-      <Card className="h-fit overflow-hidden">
+      {/* The queue scrolls on its own, so the selected answer and its buttons stay in view. */}
+      <Card className="flex h-fit flex-col overflow-hidden lg:max-h-[calc(100vh-13rem)]">
         <p className="border-b px-4 py-3 text-sm font-medium">Waiting for you · {items.length}</p>
-        <ApprovalList items={items} selectedId={selected.question_id} onSelect={setSelectedId} />
+        <div className="overflow-y-auto">
+          <ApprovalList items={items} selectedId={selected.question_id} onSelect={setSelectedId} />
+        </div>
       </Card>
-      <Card className="min-h-[420px]">
+      <Card className="h-fit">
         <ApprovalDetail key={selected.question_id} item={selected} />
       </Card>
     </div>
