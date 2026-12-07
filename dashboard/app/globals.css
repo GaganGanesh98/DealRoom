@@ -1,1 +1,72 @@
 @import "tailwindcss";
+
+/* Dark mode follows the "dark" class that next-themes puts on <html>. */
+@custom-variant dark (&:is(.dark *));
+
+/* Colour tokens in the shadcn/ui style: components use names like bg-card or
+   text-muted-foreground, and only these variables change between light and dark. */
+:root {
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --muted: oklch(0.967 0.001 286);
+  --muted-foreground: oklch(0.552 0.016 286);
+  --border: oklch(0.92 0.004 286);
+  --primary: oklch(0.21 0.006 286);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.546 0.245 262.9);
+  --success: oklch(0.527 0.154 150);
+  --success-muted: oklch(0.962 0.044 157);
+  --warning: oklch(0.555 0.163 49);
+  --warning-muted: oklch(0.962 0.059 95.6);
+  --danger: oklch(0.505 0.213 27.5);
+  --danger-muted: oklch(0.936 0.032 17.7);
+  --radius: 0.625rem;
+}
+
+.dark {
+  --background: oklch(0.141 0.005 286);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.18 0.005 286);
+  --card-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.24 0.006 286);
+  --muted-foreground: oklch(0.705 0.015 286);
+  --border: oklch(0.274 0.006 286);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.21 0.006 286);
+  --accent: oklch(0.707 0.165 254.6);
+  --success: oklch(0.792 0.209 151.7);
+  --success-muted: oklch(0.266 0.065 152.9);
+  --warning: oklch(0.828 0.189 84.4);
+  --warning-muted: oklch(0.279 0.077 45.6);
+  --danger: oklch(0.704 0.191 22.2);
+  --danger-muted: oklch(0.258 0.092 26);
+}
+
+/* Expose the variables to Tailwind, so bg-card, text-warning and so on exist. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-danger: var(--danger);
+  --color-danger-muted: var(--danger-muted);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; }
+}

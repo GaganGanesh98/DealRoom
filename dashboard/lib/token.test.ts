@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkToken } from "./token";
+import { checkToken, displayClaims } from "./token";
 
 const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const make = (exp: number) => `${part({ alg: "HS256" })}.${part({ sub: "anna", exp })}.c2ln`;
@@ -28,5 +28,16 @@ describe("checkToken", () => {
 
   it("rejects an expired token", () => {
     expect(checkToken(make(NOW - 1), NOW)).toEqual({ ok: false, reason: "expired" });
+  });
+});
+
+describe("displayClaims", () => {
+  it("reads name and role from the payload", () => {
+    const token = `${part({ alg: "HS256" })}.${part({ sub: "anna", role: "seller_cfo" })}.c2ln`;
+    expect(displayClaims(token)).toEqual({ name: "anna", role: "seller_cfo" });
+  });
+
+  it("falls back to unknown for a payload it cannot read", () => {
+    expect(displayClaims("a.b.c")).toEqual({ name: "unknown", role: "unknown" });
   });
 });

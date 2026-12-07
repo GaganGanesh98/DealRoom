@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { navItems, pageTitle, roleLabel } from "./nav";
+
+describe("navItems", () => {
+  it("gives the seller approvals and the buyer answers", () => {
+    expect(navItems("seller").map((i) => i.href)).toEqual(["/", "/approvals", "/questions"]);
+    expect(navItems("buyer").map((i) => i.href)).toEqual(["/", "/answers", "/questions"]);
+  });
+});
+
+describe("pageTitle", () => {
+  it("names known pages and falls back to Overview", () => {
+    expect(pageTitle("/approvals")).toBe("Approvals");
+    expect(pageTitle("/nowhere")).toBe("Overview");
+  });
+});
+
+describe("roleLabel", () => {
+  it("formats role names for display", () => {
+    expect(roleLabel("seller_cfo")).toBe("Seller CFO");
+    expect(roleLabel("buyer_analyst")).toBe("Buyer Analyst");
+    expect(roleLabel("seller_lawyer")).toBe("Seller Lawyer");
+  });
+});
