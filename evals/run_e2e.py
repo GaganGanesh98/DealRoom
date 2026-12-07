@@ -40,10 +40,11 @@ def score(case: dict, state: dict) -> dict:
     }
 
 
-async def run(open_dataroom, chat: ChatFn, cases: list[dict]) -> list[dict]:
+async def run(open_dataroom, chat: ChatFn, cases: list[dict],
+              model: str | None = None) -> list[dict]:
     rows = []
     async with open_dataroom() as dataroom:
-        graph = build_graph(dataroom, chat)
+        graph = build_graph(dataroom, chat, model)
         for case in cases:
             try:
                 state = await graph.ainvoke({"question": case["question"]})
@@ -71,7 +72,7 @@ def summarise(rows: list[dict], model: str) -> dict:
 def main() -> None:
     model = os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
     cases = yaml.safe_load((ROOT / "golden.yaml").read_text())["questions"]
-    rows = asyncio.run(run(stdio_dataroom, litellm_chat(model), cases))
+    rows = asyncio.run(run(stdio_dataroom, litellm_chat(model), cases, model))
     result = summarise(rows, model)
     out = ROOT / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-e2e.json"
     out.write_text(json.dumps(result, indent=2))

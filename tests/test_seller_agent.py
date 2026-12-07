@@ -113,3 +113,18 @@ async def test_documents_reach_the_model_as_tagged_data_without_never_share(seed
     prompt = chat.seen[0][1]["content"]
     assert '<document id="' in prompt
     assert "NLK-CANARY" not in prompt
+
+
+@needs_db
+@pytest.mark.anyio
+async def test_routing_blocks_a_model_not_in_the_policy(seeded):
+    from seller_agent.routing import ModelNotAllowed
+
+    chat = fake_model("x", ["DR-007"])
+    server = build_server(DataRoomRepository(DATABASE_URL, Scope.BUYER_FACING),
+                          HashEmbedder(), Scope.BUYER_FACING)
+    async with Client(server, raise_exceptions=True) as client:
+        graph = build_graph(DataRoom(client), chat, model="unknown/model")
+        with pytest.raises(ModelNotAllowed):
+            await graph.ainvoke({"question": "What was revenue in FY2025?"})
+    assert chat.seen == []  # nothing was sent

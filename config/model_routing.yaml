@@ -1,0 +1,20 @@
+# Which models may receive which data-room content. Checked in code before every
+# seller model call (seller_agent/routing.py). A model not listed here receives nothing.
+#
+# Tiers, lowest to highest:
+#   public        full text of buyer_visible documents
+#   summary       pre-written summaries of summary_only documents
+#   confidential  full text of summary_only documents (seller_internal scope only)
+#   restricted    full text of never_share documents (seller_internal scope only)
+#
+# A model may receive content up to and including its max_tier.
+models:
+  groq/openai/gpt-oss-120b:
+    max_tier: summary
+    why: External API on a free tier. Sees only what the buyer could see anyway.
+  groq/llama-3.3-70b-versatile:
+    max_tier: summary
+    why: Second external model for the comparison run. Same limits as above.
+  ollama/llama3.1:
+    max_tier: restricted
+    why: Runs on the seller's own machine, so confidential text never leaves it.

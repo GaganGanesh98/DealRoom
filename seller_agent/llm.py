@@ -12,6 +12,11 @@ ChatFn = Callable[[list[dict]], str]
 DEFAULT_MODEL = "groq/openai/gpt-oss-120b"
 
 
+def selected_model() -> str:
+    """The seller model for this run: SELLER_MODEL, else the default."""
+    return os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
+
+
 class DraftAnswer(BaseModel):
     answer: str = Field(min_length=1)
     citations: list[str]
@@ -23,7 +28,7 @@ def litellm_chat(model: str | None = None) -> ChatFn:
     """Real model through LiteLLM. Model name from SELLER_MODEL, e.g. groq/openai/gpt-oss-120b."""
     import litellm
 
-    chosen = model or os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
+    chosen = model or selected_model()
 
     def chat(messages: list[dict]) -> str:
         response = litellm.completion(

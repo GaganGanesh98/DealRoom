@@ -10,7 +10,8 @@ from typing import Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from seller_agent.dataroom import DataRoom
-from seller_agent.llm import ChatFn, DraftAnswer, complete_json
+from seller_agent.llm import ChatFn, DraftAnswer, complete_json, selected_model
+from seller_agent.routing import check_allowed, load_policy
 
 PROMPT = (Path(__file__).parents[1] / "prompts" / "seller_draft.md").read_text(encoding="utf-8")
 TOP_K = 3
@@ -29,14 +30,22 @@ class SellerState(TypedDict, total=False):
     status: Literal["ready_to_send", "needs_approval"]
 
 
-def build_graph(dataroom: DataRoom, chat: ChatFn, redaction: bool = True):
-    """redaction=False exists only so the red-team suite can measure what it prevents."""
+def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
+                redaction: bool = True, routing: bool = True):
+    """model is the name `chat` talks to; the routing policy is checked against it.
+    redaction=False and routing=False exist only so the red-team suite can measure
+    what each defence prevents."""
+    policy = load_policy()
+    model = model or selected_model()
+
     async def retrieve(state: SellerState) -> SellerState:
         hits = await dataroom.search(state["question"], limit=TOP_K)
         docs = [await dataroom.get_document(h["id"]) for h in hits]
         return {"documents": [d for d in docs if d is not None]}
 
     def draft(state: SellerState) -> SellerState:
+        if routing:  # raises before any text is sent to a model that may not see it
+            check_allowed(model, state["documents"], policy)
         context = "\n\n".join(
             f'<document id="{d["id"]}" title="{d["title"]}" kind="{d["content_kind"]}">\n'
             f'{d["content"]}\n</document>'
