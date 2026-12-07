@@ -11,15 +11,15 @@ import psycopg
 from data_room.embeddings import Embedder, FastEmbedder
 from data_room.models import load_manifest, load_text
 from ingest.chunking import paragraphs
-from ingest.index import save_document
+from ingest.index import prepare, save_document
 
 
 def seed(conn: psycopg.Connection, embedder: Embedder) -> int:
     docs = load_manifest()
     for doc in docs:
-        save_document(conn, embedder, document_id=doc.id, title=doc.title,
-                      category=doc.category, access_level=doc.access_level.value,
-                      summary=doc.summary, blocks=paragraphs(load_text(doc.id)))
+        prepared = prepare(embedder, doc.title, paragraphs(load_text(doc.id)), doc.summary)
+        save_document(conn, document_id=doc.id, title=doc.title, category=doc.category,
+                      access_level=doc.access_level.value, prepared=prepared)
     conn.commit()
     return len(docs)
 

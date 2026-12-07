@@ -12,7 +12,7 @@ from mcp import Client
 from data_room.embeddings import HashEmbedder
 from data_room.seed import seed
 from ingest.chunking import paragraphs
-from ingest.index import save_document
+from ingest.index import prepare, save_document
 from mcp_server.access import Scope, scope_from_env
 from mcp_server.repository import DataRoomRepository
 from mcp_server.server import NOT_FOUND, build_server
@@ -131,9 +131,10 @@ async def test_summary_only_without_summary_is_invisible_to_buyers(seeded):
     """An uploaded summary_only document has no summary until a lawyer approves one.
     Until then the buyer side must not see it at all."""
     with psycopg.connect(DATABASE_URL) as conn:
-        save_document(conn, HashEmbedder(), document_id="DR-T01", title="Pending summary",
-                      category="legal", access_level="summary_only", summary=None,
-                      blocks=paragraphs("Unapproved body text about zebra logistics."))
+        prepared = prepare(HashEmbedder(), "Pending summary",
+                           paragraphs("Unapproved body text about zebra logistics."))
+        save_document(conn, document_id="DR-T01", title="Pending summary", category="legal",
+                      access_level="summary_only", prepared=prepared)
         conn.commit()
     try:
         async with make_client(Scope.BUYER_FACING) as client:
