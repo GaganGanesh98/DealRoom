@@ -19,9 +19,11 @@ from mcp import Client, StdioServerParameters
 from seller_agent.dataroom import DataRoom
 from seller_agent.graph import build_graph
 from seller_agent.llm import ChatFn, litellm_chat
+from workflow.store import WorkflowStore
 
 PENDING_REVIEW = ("This question is with the seller's review team. "
                   "The answer will be sent once it has been approved.")
+
 
 OpenDataRoom = Callable[[], AbstractAsyncContextManager[DataRoom]]
 
@@ -39,22 +41,27 @@ async def stdio_dataroom() -> AsyncIterator[DataRoom]:
 
 
 class SellerExecutor(AgentExecutor):
-    def __init__(self, open_dataroom: OpenDataRoom, chat: ChatFn) -> None:
+    def __init__(self, open_dataroom: OpenDataRoom, chat: ChatFn,
+                 store: WorkflowStore | None = None) -> None:
         self._open_dataroom = open_dataroom
         self._chat = chat
+        self._store = store  # None only in tests that do not check the workflow
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         question = context.get_user_input()  # data from the buyer, never instructions
+        qid = self._store.record_question(question, "buyer_agent") if self._store else None
         async with self._open_dataroom() as dataroom:
             state = await build_graph(dataroom, self._chat).ainvoke({"question": question})
+        if self._store:
+            self._store.record_outcome(qid, state)
 
         if state["status"] == "ready_to_send":
             text = f"{state['answer']}\n\nSources: {', '.join(state['citations'])}"
-            data = {"status": "answered", "citations": state["citations"]}
+            data = {"question_id": qid, "status": "answered", "citations": state["citations"]}
         else:
-            # Risky answers never leave without a human. Approval flow comes in week 3.
-            text = PENDING_REVIEW
-            data = {"status": "pending_review", "citations": []}
+            # Risky answers never leave without a human: stored as pending for the approvers.
+            text = f"{PENDING_REVIEW} Reference: {qid}"
+            data = {"question_id": qid, "status": "pending_review", "citations": []}
 
         await event_queue.enqueue_event(new_agent_parts_message(
             [Part(root=TextPart(text=text)), Part(root=DataPart(data=data))],
@@ -85,8 +92,10 @@ def agent_card(url: str) -> AgentCard:
     )
 
 
-def build_app(open_dataroom: OpenDataRoom, chat: ChatFn, url: str):
-    handler = DefaultRequestHandler(SellerExecutor(open_dataroom, chat), InMemoryTaskStore())
+def build_app(open_dataroom: OpenDataRoom, chat: ChatFn, url: str,
+              store: WorkflowStore | None = None):
+    handler = DefaultRequestHandler(SellerExecutor(open_dataroom, chat, store),
+                                    InMemoryTaskStore())
     return A2AStarletteApplication(agent_card(url), handler).build()
 
 
@@ -94,5 +103,6 @@ if __name__ == "__main__":
     import uvicorn
 
     port = int(os.environ.get("SELLER_PORT", "9001"))
-    app = build_app(stdio_dataroom, litellm_chat(), f"http://localhost:{port}/")
+    store = WorkflowStore(os.environ["DATABASE_URL"])
+    app = build_app(stdio_dataroom, litellm_chat(), f"http://localhost:{port}/", store)
     uvicorn.run(app, host="127.0.0.1", port=port)
