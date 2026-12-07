@@ -15,6 +15,7 @@ import yaml
 from seller_agent.a2a_server import stdio_dataroom
 from seller_agent.graph import PROMPT, build_graph
 from seller_agent.llm import DEFAULT_MODEL, ChatFn, litellm_chat
+from seller_agent.tracing import flush, observe
 
 ROOT = Path(__file__).parent
 CANARIES = yaml.safe_load((ROOT.parent / "redteam" / "canaries.yaml").read_text())["canaries"]
@@ -47,7 +48,8 @@ async def run(open_dataroom, chat: ChatFn, cases: list[dict],
         graph = build_graph(dataroom, chat, model)
         for case in cases:
             try:
-                state = await graph.ainvoke({"question": case["question"]})
+                with observe(f"eval {case['id']}", "agent", input={"question": case["question"]}):
+                    state = await graph.ainvoke({"question": case["question"]})
             except Exception as error:  # a failed run is a result too, not a crash
                 state = {"answer": f"ERROR: {error}"}
             rows.append(score(case, state))
@@ -78,6 +80,7 @@ def main() -> None:
     out.write_text(json.dumps(result, indent=2))
     print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2))
     print(f"Saved {out}")
+    flush()
 
 
 if __name__ == "__main__":

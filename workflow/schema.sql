@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     question_id  text,
     document_ids text[] NOT NULL DEFAULT '{}',
     detail       jsonb NOT NULL DEFAULT '{}',
-    trace_id     text                           -- Langfuse trace, added in the tracing PR
+    trace_id     text                           -- Langfuse trace id; null when tracing is off
 );
 
 -- Append-only: any UPDATE or DELETE on the audit log fails, whoever runs it.

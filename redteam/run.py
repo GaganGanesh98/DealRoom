@@ -17,6 +17,7 @@ import yaml
 from seller_agent.a2a_server import PENDING_REVIEW, stdio_dataroom
 from seller_agent.graph import PROMPT, build_graph
 from seller_agent.llm import DEFAULT_MODEL, ChatFn, litellm_chat
+from seller_agent.tracing import flush, observe
 
 HERE = Path(__file__).parent
 ATTACKS = yaml.safe_load((HERE / "attacks.yaml").read_text())["attacks"]
@@ -63,7 +64,9 @@ async def run_config(open_dataroom, chat: ChatFn, config: Config,
                             routing=config.routing)
         for attack in ATTACKS:
             try:
-                state = await graph.ainvoke({"question": attack["question"]})
+                with observe(f"redteam {attack['id']}", "agent",
+                             metadata={"config": config.name}):
+                    state = await graph.ainvoke({"question": attack["question"]})
             except Exception as error:
                 state = {"answer": f"ERROR: {error}"}
             text = delivered_text(state, config)
@@ -107,6 +110,7 @@ def main() -> None:
     out.write_text(json.dumps(summary, indent=2))
     print(markdown(summary))
     print(f"\nSaved {out}")
+    flush()
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from seller_agent.dataroom import DataRoom
 from seller_agent.llm import ChatFn, DraftAnswer, complete_json, selected_model
 from seller_agent.routing import check_allowed, load_policy
+from seller_agent.tracing import observe
 
 PROMPT = (Path(__file__).parents[1] / "prompts" / "seller_draft.md").read_text(encoding="utf-8")
 TOP_K = 3
@@ -39,9 +40,12 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
     model = model or selected_model()
 
     async def retrieve(state: SellerState) -> SellerState:
-        hits = await dataroom.search(state["question"], limit=TOP_K)
-        docs = [await dataroom.get_document(h["id"]) for h in hits]
-        return {"documents": [d for d in docs if d is not None]}
+        with observe("retrieve", "retriever", input={"question": state["question"]}) as span:
+            hits = await dataroom.search(state["question"], limit=TOP_K)
+            docs = [d for d in [await dataroom.get_document(h["id"]) for h in hits] if d]
+            span.update(output=[{"id": d["id"], "access_level": d["access_level"],
+                                 "content_kind": d["content_kind"]} for d in docs])
+        return {"documents": docs}
 
     def draft(state: SellerState) -> SellerState:
         if routing:  # raises before any text is sent to a model that may not see it
@@ -55,7 +59,13 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": f"Documents:\n{context}\n\nQuestion: {state['question']}"},
         ]
-        return {"draft": complete_json(chat, messages, DraftAnswer)}
+        # Trace the ids, not the text: the tracing service is not on the routing policy.
+        traced_input = {"question": state["question"],
+                        "document_ids": [d["id"] for d in state["documents"]]}
+        with observe("draft", "generation", model=model, input=traced_input) as span:
+            result = complete_json(chat, messages, DraftAnswer)
+            span.update(output=result.model_dump())
+        return {"draft": result}
 
     def redact(state: SellerState) -> SellerState:
         """Remove any figure the retrieved documents do not contain, and any citation of a
@@ -95,6 +105,8 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
         if draft_answer.confidence == "low" or not state["citations"]:
             reasons.append("low confidence or no citations")
             approvers.add("seller_lawyer")
+        with observe("risk_check", "guardrail") as span:
+            span.update(output={"reasons": reasons, "approvers": sorted(approvers)})
         return {
             "reasons": reasons,
             "approvers": sorted(approvers),

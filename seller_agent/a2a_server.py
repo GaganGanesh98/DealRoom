@@ -19,6 +19,7 @@ from mcp import Client, StdioServerParameters
 from seller_agent.dataroom import DataRoom
 from seller_agent.graph import build_graph
 from seller_agent.llm import ChatFn, litellm_chat
+from seller_agent.tracing import observe
 from workflow.store import WorkflowStore
 
 PENDING_REVIEW = ("This question is with the seller's review team. "
@@ -50,11 +51,16 @@ class SellerExecutor(AgentExecutor):
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         question = context.get_user_input()  # data from the buyer, never instructions
-        qid = self._store.record_question(question, "buyer_agent") if self._store else None
-        async with self._open_dataroom() as dataroom:
-            state = await build_graph(dataroom, self._chat).ainvoke({"question": question})
-        if self._store:
-            self._store.record_outcome(qid, state)
+        with observe("seller_answer", "agent", input={"question": question}) as trace:
+            qid = (self._store.record_question(question, "buyer_agent", trace.trace_id)
+                   if self._store else None)
+            trace.update(metadata={"question_id": qid})
+            async with self._open_dataroom() as dataroom:
+                state = await build_graph(dataroom, self._chat).ainvoke({"question": question})
+            if self._store:
+                self._store.record_outcome(qid, state, trace.trace_id)
+            trace.update(output={"status": state["status"], "answer": state["answer"],
+                                 "citations": state["citations"]})
 
         if state["status"] == "ready_to_send":
             text = f"{state['answer']}\n\nSources: {', '.join(state['citations'])}"
