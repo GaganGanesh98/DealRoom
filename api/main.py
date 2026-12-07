@@ -7,7 +7,7 @@ import os
 from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.auth import User, require
 from api.dashboard import DashboardView, build_view, side_of, sla_hours
@@ -46,6 +46,7 @@ class PendingOut(BaseModel):
 class Decision(BaseModel):
     approve: bool
     edited_answer: str | None = None
+    reason: str | None = Field(default=None, max_length=500)  # kept in the audit log
 
 
 @app.get("/answers", response_model=list[AnswerOut])
@@ -66,7 +67,7 @@ def decide(question_id: str, decision: Decision,
            store: WorkflowStore = Depends(get_store)):
     try:
         new_status = store.decide(question_id, user.name, user.role,
-                                  decision.approve, decision.edited_answer)
+                                  decision.approve, decision.edited_answer, decision.reason)
     except NotAllowed as error:
         raise HTTPException(403, str(error)) from None
     return {"question_id": question_id, "status": new_status}

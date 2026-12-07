@@ -84,8 +84,9 @@ class WorkflowStore:
         return [PendingAnswer(*r) for r in rows]
 
     def decide(self, qid: str, user: str, role: str, approve: bool,
-               edited_answer: str | None = None) -> str:
-        """Approve or reject on behalf of one role. Returns the new status."""
+               edited_answer: str | None = None, reason: str | None = None) -> str:
+        """Approve or reject on behalf of one role. Returns the new status.
+        reason: why, in the approver's words; kept in the audit log."""
         if role not in APPROVER_ROLES:
             raise NotAllowed(f"role {role} cannot approve answers")
         with self._connect() as conn, conn.cursor() as cur:
@@ -108,7 +109,8 @@ class WorkflowStore:
                 (remaining, status, text, status, text, qid),
             )
             self._audit(cur, user, role, "approved" if approve else "rejected", qid,
-                        detail={"edited": edited_answer is not None, "remaining": remaining})
+                        detail={"edited": edited_answer is not None, "remaining": remaining,
+                                "reason": reason})
         return status
 
     def overview(self) -> list[dict]:

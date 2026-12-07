@@ -74,6 +74,16 @@ def test_edited_answer_becomes_final(store):
     assert final.startswith("FY2025 revenue")
 
 
+def test_reject_reason_is_kept_in_the_audit_log(store):
+    qid = store.record_question("Margins by lane?", "buyer_agent")
+    store.record_outcome(qid, state(["seller_lawyer"]))
+    store.decide(qid, "ben", "seller_lawyer", approve=False, reason="Cites the wrong year")
+    with psycopg.connect(DATABASE_URL) as conn:
+        detail = conn.execute("SELECT detail FROM audit_log WHERE question_id = %s "
+                              "AND action = 'rejected'", (qid,)).fetchone()[0]
+    assert detail["reason"] == "Cites the wrong year"
+
+
 @pytest.mark.parametrize("sql", ["UPDATE audit_log SET action = 'x'",
                                  "DELETE FROM audit_log", "TRUNCATE audit_log"])
 def test_audit_log_cannot_be_changed(store, sql):
