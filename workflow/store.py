@@ -113,3 +113,30 @@ class WorkflowStore:
             return conn.execute(
                 "SELECT actor, actor_role, action, document_ids FROM audit_log "
                 "WHERE question_id = %s ORDER BY id", (qid,)).fetchall()
+
+
+@dataclass
+class DeliveredAnswer:
+    question_id: str
+    question: str
+    answer: str
+    citations: list[str]
+
+
+def _delivered_query() -> str:
+    return ("SELECT a.question_id, q.question, a.final_answer, a.citations FROM answers a "
+            "JOIN questions q ON q.id = a.question_id "
+            "WHERE a.status IN ('approved', 'sent') ORDER BY a.question_id")
+
+
+def released_answers(store: "WorkflowStore", reader: str, role: str) -> list[DeliveredAnswer]:
+    """Answers the buyer may see: approved or sent, never pending or rejected drafts.
+    Approved answers are marked as sent the first time a buyer reads them."""
+    with store._connect() as conn, conn.cursor() as cur:
+        rows = cur.execute(_delivered_query()).fetchall()
+        newly = cur.execute(
+            "UPDATE answers SET status = 'sent', updated_at = now() "
+            "WHERE status = 'approved' RETURNING question_id").fetchall()
+        for (qid,) in newly:
+            WorkflowStore._audit(cur, reader, role, "answer_delivered", qid)
+    return [DeliveredAnswer(*r) for r in rows]

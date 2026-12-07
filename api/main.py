@@ -1,0 +1,62 @@
+"""HTTP API for people: buyers read released answers, seller approvers decide.
+
+Run: uvicorn api.main:app --port 8000
+"""
+
+import os
+
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+
+from api.auth import User, require
+from workflow.store import NotAllowed, WorkflowStore, released_answers
+
+app = FastAPI(title="Deal Room API")
+
+
+def get_store() -> WorkflowStore:
+    return WorkflowStore(os.environ["DATABASE_URL"])
+
+
+class AnswerOut(BaseModel):
+    question_id: str
+    question: str
+    answer: str
+    citations: list[str]
+
+
+class PendingOut(BaseModel):
+    question_id: str
+    question: str
+    draft: str
+    citations: list[str]
+    reasons: list[str]
+
+
+class Decision(BaseModel):
+    approve: bool
+    edited_answer: str | None = None
+
+
+@app.get("/answers", response_model=list[AnswerOut])
+def list_answers(user: User = Depends(require("answers:read")),
+                 store: WorkflowStore = Depends(get_store)):
+    return [a.__dict__ for a in released_answers(store, user.name, user.role)]
+
+
+@app.get("/approvals", response_model=list[PendingOut])
+def list_approvals(user: User = Depends(require("approvals:read")),
+                   store: WorkflowStore = Depends(get_store)):
+    return [p.__dict__ for p in store.pending(user.role)]
+
+
+@app.post("/approvals/{question_id}")
+def decide(question_id: str, decision: Decision,
+           user: User = Depends(require("approvals:decide")),
+           store: WorkflowStore = Depends(get_store)):
+    try:
+        new_status = store.decide(question_id, user.name, user.role,
+                                  decision.approve, decision.edited_answer)
+    except NotAllowed as error:
+        raise HTTPException(403, str(error)) from None
+    return {"question_id": question_id, "status": new_status}

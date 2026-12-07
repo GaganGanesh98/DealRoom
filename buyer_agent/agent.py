@@ -26,7 +26,9 @@ def build_buyer(model, seller: A2AAgent) -> Agent:
         result = await seller.invoke_async(question)
         return str(result)
 
-    return Agent(model=model, system_prompt=PROMPT, tools=[ask_seller])
+    # callback_handler=None: do not stream the model's working to the terminal,
+    # only the final report is printed by main().
+    return Agent(model=model, system_prompt=PROMPT, tools=[ask_seller], callback_handler=None)
 
 
 def main(rough_question: str) -> None:
@@ -35,7 +37,8 @@ def main(rough_question: str) -> None:
         params={"temperature": 0},
     )
     seller = A2AAgent(endpoint=os.environ.get("SELLER_URL", "http://localhost:9001/"))
-    build_buyer(model, seller)(rough_question)
+    result = build_buyer(model, seller)(rough_question)
+    print(str(result))
 
 
 if __name__ == "__main__":

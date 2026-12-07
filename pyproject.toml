@@ -16,17 +16,19 @@ dependencies = [
     "strands-agents[a2a,litellm]>=1.69,<2",
     "a2a-sdk[http-server]>=0.3,<0.4",
     "uvicorn>=0.30",
+    "fastapi>=0.110",
+    "pyjwt>=2.8",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["data_room", "mcp_server", "seller_agent", "buyer_agent", "evals", "workflow"]
+packages = ["data_room", "mcp_server", "seller_agent", "buyer_agent", "evals", "workflow", "api"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
