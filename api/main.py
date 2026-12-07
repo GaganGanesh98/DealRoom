@@ -18,6 +18,12 @@ app = FastAPI(title="Deal Room API")
 app.include_router(webhook_router)
 
 
+@app.get("/health")
+def health():
+    """For the platform's health check: the process is up. No data, no auth."""
+    return {"status": "ok"}
+
+
 def get_store() -> WorkflowStore:
     return WorkflowStore(os.environ["DATABASE_URL"])
 
