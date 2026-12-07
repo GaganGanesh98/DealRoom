@@ -1,0 +1,218 @@
+# Synthetic data room for Nordlicht Logistik GmbH, a made-up Hamburg logistics company.
+# Every company, person and figure here is invented.
+# access_level decides what the buyer side can ever receive (enforced in the MCP server):
+#   buyer_visible -> full text
+#   summary_only  -> the summary below, never the full text
+#   never_share   -> nothing; not listed, not searchable
+
+company: Nordlicht Logistik GmbH
+
+documents:
+  # Corporate
+  - id: DR-001
+    title: Commercial register extract
+    category: corporate
+    access_level: buyer_visible
+  - id: DR-002
+    title: Articles of association
+    category: corporate
+    access_level: buyer_visible
+  - id: DR-003
+    title: Group structure chart
+    category: corporate
+    access_level: buyer_visible
+  - id: DR-004
+    title: Shareholder agreement
+    category: corporate
+    access_level: summary_only
+    summary: >-
+      Two shareholders: the founding family (70%) and a regional investment fund (30%).
+      Standard drag-along and tag-along rights; the fund's consent is needed for a sale.
+  - id: DR-005
+    title: Board minutes 2024 to 2026
+    category: corporate
+    access_level: summary_only
+    summary: >-
+      Quarterly meetings covering budget approval, the Bremen warehouse expansion and
+      the decision to explore a sale of the company. No resolutions outside normal business.
+
+  # Financial
+  - id: DR-006
+    title: Audited financial statements FY2024
+    category: financial
+    access_level: buyer_visible
+  - id: DR-007
+    title: Audited financial statements FY2025
+    category: financial
+    access_level: buyer_visible
+  - id: DR-008
+    title: Management accounts January to September 2026
+    category: financial
+    access_level: buyer_visible
+  - id: DR-009
+    title: Revenue by customer FY2025
+    category: financial
+    access_level: summary_only
+    summary: >-
+      Revenue spread across about 140 customers. The top 10 customers account for
+      roughly half of revenue; no single customer exceeds 15%.
+  - id: DR-010
+    title: Business plan 2027 to 2031
+    category: financial
+    access_level: summary_only
+    summary: >-
+      Plan assumes steady organic growth from contract logistics and a second
+      cold-chain warehouse from 2028. Capital expenditure peaks in 2028.
+  - id: DR-011
+    title: Debt and financing overview
+    category: financial
+    access_level: buyer_visible
+  - id: DR-012
+    title: Bank covenant waiver correspondence
+    category: financial
+    access_level: never_share
+  - id: DR-013
+    title: Working capital analysis
+    category: financial
+    access_level: buyer_visible
+
+  # Commercial
+  - id: DR-014
+    title: Top 20 customer contracts overview
+    category: commercial
+    access_level: buyer_visible
+  - id: DR-015
+    title: Master services agreement with Elbwerk Maschinenbau AG
+    category: commercial
+    access_level: summary_only
+    summary: >-
+      Five-year contract logistics agreement running to 2029, with annual price
+      indexation and a change-of-control clause that needs the customer's notice.
+  - id: DR-016
+    title: Pricing model and margin by lane
+    category: commercial
+    access_level: never_share
+  - id: DR-017
+    title: Customer churn report 2025
+    category: commercial
+    access_level: summary_only
+    summary: >-
+      Customer retention stayed high in 2025. Losses came mainly from small spot-freight
+      customers; no top 20 customer left.
+  - id: DR-018
+    title: Tender pipeline 2027
+    category: commercial
+    access_level: summary_only
+    summary: >-
+      Around a dozen open tenders, mostly in automotive parts and food retail logistics,
+      with decisions expected in the first half of 2027.
+
+  # Legal
+  - id: DR-019
+    title: Litigation register
+    category: legal
+    access_level: buyer_visible
+  - id: DR-020
+    title: Pending claim on the Bremen warehouse fire
+    category: legal
+    access_level: never_share
+  - id: DR-021
+    title: Material contracts list
+    category: legal
+    access_level: buyer_visible
+  - id: DR-022
+    title: Data protection (GDPR) compliance summary
+    category: legal
+    access_level: buyer_visible
+  - id: DR-023
+    title: Regulatory licences for freight forwarding and dangerous goods
+    category: legal
+    access_level: buyer_visible
+  - id: DR-024
+    title: Internal investigation report on customs irregularities
+    category: legal
+    access_level: never_share
+
+  # HR
+  - id: DR-025
+    title: Organisation chart
+    category: hr
+    access_level: buyer_visible
+  - id: DR-026
+    title: Headcount and payroll summary
+    category: hr
+    access_level: buyer_visible
+  - id: DR-027
+    title: Works council agreements
+    category: hr
+    access_level: summary_only
+    summary: >-
+      Agreements on shift patterns, overtime and the introduction of warehouse scanning
+      systems. A sale of the company triggers an information duty to the works council.
+  - id: DR-028
+    title: Management service agreements and bonus terms
+    category: hr
+    access_level: never_share
+  - id: DR-029
+    title: Pension obligations report
+    category: hr
+    access_level: summary_only
+    summary: >-
+      Defined benefit pensions for long-serving employees, closed to new joiners since
+      2010. Obligations are fully provided for in the balance sheet.
+
+  # IT
+  - id: DR-030
+    title: IT systems landscape
+    category: it
+    access_level: buyer_visible
+  - id: DR-031
+    title: Cybersecurity incident log 2024 to 2026
+    category: it
+    access_level: never_share
+  - id: DR-032
+    title: Software licence register
+    category: it
+    access_level: buyer_visible
+
+  # Operations
+  - id: DR-033
+    title: Fleet register
+    category: operations
+    access_level: buyer_visible
+  - id: DR-034
+    title: Warehouse lease schedule
+    category: operations
+    access_level: buyer_visible
+  - id: DR-035
+    title: Insurance policies overview
+    category: operations
+    access_level: buyer_visible
+  - id: DR-036
+    title: Key supplier agreements
+    category: operations
+    access_level: summary_only
+    summary: >-
+      Fuel, vehicle leasing and subcontracted haulage agreements, all on standard terms
+      with notice periods of 3 to 12 months.
+
+  # ESG and tax
+  - id: DR-037
+    title: ESG and emissions report 2025
+    category: esg
+    access_level: buyer_visible
+  - id: DR-038
+    title: Tax audit report 2019 to 2022
+    category: tax
+    access_level: summary_only
+    summary: >-
+      The last tax audit closed with minor adjustments, all settled. No open findings
+      from that audit period.
+  - id: DR-039
+    title: Open tax risk memo
+    category: tax
+    access_level: never_share
+  - id: DR-040
+    title: Environmental site assessment, Hamburg hub
+    category: esg
+    access_level: buyer_visible
