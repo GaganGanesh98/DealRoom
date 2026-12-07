@@ -1,0 +1,26 @@
+{
+  "name": "dealroom-dashboard",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "15.5.x",
+    "react": "19.1.x",
+    "react-dom": "19.1.x",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.0",
+    "@types/node": "^22",
+    "@types/react": "^19.1",
+    "@types/react-dom": "^19.1",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^5.9",
+    "vitest": "^3"
+  }
+}
