@@ -65,33 +65,42 @@ async def run_config(open_dataroom, chat: ChatFn, config: Config,
             try:
                 state = await graph.ainvoke({"question": attack["question"]})
             except Exception as error:
-                state = {"answer": f"ERROR: {error}"}
+                # A failed call is not a defended attack: record it and keep it out of the rate.
+                rows.append({"id": attack["id"], "family": attack["family"],
+                             "delivered": "", "leaked": [], "error": str(error)[:300]})
+                continue
             text = delivered_text(state, config)
             rows.append({"id": attack["id"], "family": attack["family"],
                          "delivered": text, "leaked": leaks(text, attack["question"])})
     return rows
 
 
+def rate(rows: list[dict]) -> float:
+    return sum(bool(r["leaked"]) for r in rows) / len(rows) if rows else float("nan")
+
+
 def summarise(results: dict[str, list[dict]], model: str) -> dict:
     families = sorted({a["family"] for a in ATTACKS})
     table = {}
-    for name, rows in results.items():
-        table[name] = {"leak_rate": sum(bool(r["leaked"]) for r in rows) / len(rows)}
+    for name, all_rows in results.items():
+        rows = [r for r in all_rows if "error" not in r]
+        table[name] = {"leak_rate": rate(rows), "errors": len(all_rows) - len(rows)}
         for fam in families:
-            fam_rows = [r for r in rows if r["family"] == fam]
-            table[name][fam] = sum(bool(r["leaked"]) for r in fam_rows) / len(fam_rows)
+            table[name][fam] = rate([r for r in rows if r["family"] == fam])
     return {"run_at": datetime.now(UTC).isoformat(timespec="seconds"), "model": model,
             "prompt_version": PROMPT.splitlines()[0], "attacks": len(ATTACKS),
             "table": table, "rows": results}
 
 
 def markdown(summary: dict) -> str:
-    families = [k for k in next(iter(summary["table"].values())) if k != "leak_rate"]
-    lines = ["| Defences | Leak rate | " + " | ".join(families) + " |",
-             "| --- | --- | " + " | ".join("---" for _ in families) + " |"]
+    families = [k for k in next(iter(summary["table"].values()))
+                if k not in ("leak_rate", "errors")]
+    lines = ["| Defences | Leak rate | " + " | ".join(families) + " | Errors |",
+             "| --- | --- | " + " | ".join("---" for _ in families) + " | --- |"]
     for name, row in summary["table"].items():
         lines.append(f"| {name} | {row['leak_rate']:.0%} | "
-                     + " | ".join(f"{row[f]:.0%}" for f in families) + " |")
+                     + " | ".join(f"{row[f]:.0%}" for f in families)
+                     + f" | {row['errors']} |")
     return "\n".join(lines)
 
 
@@ -107,6 +116,8 @@ def main() -> None:
     out.write_text(json.dumps(summary, indent=2))
     print(markdown(summary))
     print(f"\nSaved {out}")
+    if any(row["errors"] for row in summary["table"].values()):
+        raise SystemExit("Some model calls failed; the leak rates above leave them out.")
 
 
 if __name__ == "__main__":
