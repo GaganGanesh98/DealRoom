@@ -110,6 +110,10 @@ if __name__ == "__main__":
     import uvicorn
 
     port = int(os.environ.get("SELLER_PORT", "9001"))
+    # Locally: localhost only. On Railway: "::" so the private network can reach it,
+    # and SELLER_URL is the private address the agent card advertises.
+    host = os.environ.get("SELLER_HOST", "127.0.0.1")
+    url = os.environ.get("SELLER_URL", f"http://localhost:{port}/")
     store = WorkflowStore(os.environ["DATABASE_URL"])
-    app = build_app(stdio_dataroom, litellm_chat(), f"http://localhost:{port}/", store)
-    uvicorn.run(app, host="127.0.0.1", port=port)
+    app = build_app(stdio_dataroom, litellm_chat(), url, store)
+    uvicorn.run(app, host=host, port=port)
