@@ -5,6 +5,10 @@ describe("figuresIn", () => {
   it("normalises figures and skips citation ids and single digits", () => {
     expect([...figuresIn("Revenue was EUR 184.6m (DR-007), 1,250 staff, 3 sites.")]).toEqual(["184.6", "1250"]);
   });
+
+  it("skips passage citations too", () => {
+    expect([...figuresIn("Net debt 41.2m (DR-007#12, DR-004#summary)")]).toEqual(["41.2"]);
+  });
 });
 
 describe("highlightedLines", () => {

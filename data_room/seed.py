@@ -1,4 +1,5 @@
-"""Load the manifest and document texts into Postgres. Safe to run more than once.
+"""Load the manifest and document texts into Postgres, chunked and embedded.
+Safe to run more than once.
 
 Usage: DATABASE_URL=postgresql://... python -m data_room.seed
 """
@@ -6,36 +7,19 @@ Usage: DATABASE_URL=postgresql://... python -m data_room.seed
 import os
 
 import psycopg
-from pgvector.psycopg import register_vector
 
 from data_room.embeddings import Embedder, FastEmbedder
 from data_room.models import load_manifest, load_text
-
-UPSERT = """
-INSERT INTO documents (id, title, category, access_level, summary, body,
-                       body_embedding, summary_embedding)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-ON CONFLICT (id) DO UPDATE SET
-    title = EXCLUDED.title, category = EXCLUDED.category,
-    access_level = EXCLUDED.access_level, summary = EXCLUDED.summary,
-    body = EXCLUDED.body, body_embedding = EXCLUDED.body_embedding,
-    summary_embedding = EXCLUDED.summary_embedding
-"""
+from ingest.chunking import paragraphs
+from ingest.index import save_document
 
 
 def seed(conn: psycopg.Connection, embedder: Embedder) -> int:
-    register_vector(conn)
     docs = load_manifest()
-    bodies = [load_text(d.id) for d in docs]
-    body_vectors = embedder.embed(bodies)
-    summary_vectors = embedder.embed([d.summary or "" for d in docs])
-
-    with conn.cursor() as cur:
-        for doc, body, body_vec, summary_vec in zip(docs, bodies, body_vectors, summary_vectors):
-            cur.execute(UPSERT, (
-                doc.id, doc.title, doc.category, doc.access_level.value, doc.summary, body,
-                body_vec, summary_vec if doc.summary else None,
-            ))
+    for doc in docs:
+        save_document(conn, embedder, document_id=doc.id, title=doc.title,
+                      category=doc.category, access_level=doc.access_level.value,
+                      summary=doc.summary, blocks=paragraphs(load_text(doc.id)))
     conn.commit()
     return len(docs)
 

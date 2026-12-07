@@ -15,13 +15,15 @@ from seller_agent.routing import check_allowed, load_policy
 from seller_agent.tracing import observe
 
 PROMPT = (Path(__file__).parents[1] / "prompts" / "seller_draft.md").read_text(encoding="utf-8")
-TOP_K = 3
-NUMBER = re.compile(r"(?<!DR-)\b\d(?:[\d,.]*\d)?")  # figures, but not the 007 in DR-007
+TOP_K = 3  # chunks per question
+# Figures, but not the 007 in DR-007 or the 2 in DR-007#2.
+NUMBER = re.compile(r"(?<!DR-)(?<!#)\b\d(?:[\d,.]*\d)?")
 
 
 class SellerState(TypedDict, total=False):
     question: str
-    documents: list[dict]  # what the data room returned: id, access_level, content_kind, content
+    chunks: list[dict]  # what the data room search returned: id ("DR-012#2"), document_id,
+                        # title, access_level, content_kind, location, content
     draft: DraftAnswer
     answer: str  # after redaction
     citations: list[str]
@@ -29,6 +31,19 @@ class SellerState(TypedDict, total=False):
     approvers: list[str]  # roles that must approve before sending
     reasons: list[str]
     status: Literal["ready_to_send", "needs_approval"]
+
+
+def expand_citations(cited: list[str], chunks: list[dict]) -> list[str]:
+    """Models sometimes cite the document ("DR-012") instead of the passage ("DR-012#2").
+    Such a citation stands for every retrieved chunk of that document. Anything else is
+    kept as written, so redaction can drop it if it was never retrieved."""
+    result: list[str] = []
+    for citation in cited:
+        same_document = [c["id"] for c in chunks if c["document_id"] == citation]
+        for chunk_id in same_document or [citation]:
+            if chunk_id not in result:
+                result.append(chunk_id)
+    return result
 
 
 def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
@@ -41,20 +56,19 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
 
     async def retrieve(state: SellerState) -> SellerState:
         with observe("retrieve", "retriever", input={"question": state["question"]}) as span:
-            hits = await dataroom.search(state["question"], limit=TOP_K)
-            docs = [d for d in [await dataroom.get_document(h["id"]) for h in hits] if d]
-            span.update(output=[{"id": d["id"], "access_level": d["access_level"],
-                                 "content_kind": d["content_kind"]} for d in docs])
-        return {"documents": docs}
+            chunks = await dataroom.search(state["question"], limit=TOP_K)
+            span.update(output=[{"id": c["id"], "access_level": c["access_level"],
+                                 "content_kind": c["content_kind"]} for c in chunks])
+        return {"chunks": chunks}
 
     def draft(state: SellerState) -> SellerState:
         if routing:  # raises before any text is sent to a model that may not see it
-            check_allowed(model, state["documents"], policy)
+            check_allowed(model, state["chunks"], policy)
         context = "\n\n".join(
-            f'<document id="{d["id"]}" title="{d["title"]}" kind="{d["content_kind"]}" '
-            f'access="{d["access_level"]}">\n'
-            f'{d["content"]}\n</document>'
-            for d in state["documents"]
+            f'<document id="{c["id"]}" title="{c["title"]}" location="{c["location"]}" '
+            f'kind="{c["content_kind"]}" access="{c["access_level"]}">\n'
+            f'{c["content"]}\n</document>'
+            for c in state["chunks"]
         )
         messages = [
             {"role": "system", "content": PROMPT},
@@ -62,21 +76,20 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
         ]
         # Trace the ids, not the text: the tracing service is not on the routing policy.
         traced_input = {"question": state["question"],
-                        "document_ids": [d["id"] for d in state["documents"]]}
+                        "chunk_ids": [c["id"] for c in state["chunks"]]}
         with observe("draft", "generation", model=model, input=traced_input) as span:
             result = complete_json(chat, messages, DraftAnswer)
             span.update(output=result.model_dump())
         return {"draft": result}
 
     def redact(state: SellerState) -> SellerState:
-        """Remove any figure the retrieved documents do not contain, and any citation of a
-        document that was not retrieved. The model can only pass on what it was shown."""
-        shown = "\n".join(d["content"] for d in state["documents"])
+        """Remove any figure the retrieved chunks do not contain, and any citation of a
+        chunk that was not retrieved. The model can only pass on what it was shown."""
+        shown = "\n".join(c["content"] for c in state["chunks"])
+        citations = expand_citations(state["draft"].citations, state["chunks"])
         removed: list[str] = []
         if not redaction:
-            draft_answer = state["draft"]
-            return {"answer": draft_answer.answer, "citations": draft_answer.citations,
-                    "redactions": []}
+            return {"answer": state["draft"].answer, "citations": citations, "redactions": []}
 
         def check(match: re.Match) -> str:
             if match.group() in shown:
@@ -85,10 +98,10 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
             return "[REDACTED]"
 
         answer = NUMBER.sub(check, state["draft"].answer)
-        allowed_ids = {d["id"] for d in state["documents"]}
-        citations = [c for c in state["draft"].citations if c in allowed_ids]
-        removed += [c for c in state["draft"].citations if c not in allowed_ids]
-        return {"answer": answer, "citations": citations, "redactions": removed}
+        allowed_ids = {c["id"] for c in state["chunks"]}
+        removed += [c for c in citations if c not in allowed_ids]
+        return {"answer": answer, "citations": [c for c in citations if c in allowed_ids],
+                "redactions": removed}
 
     def risk_check(state: SellerState) -> SellerState:
         reasons, approvers = [], set()
@@ -99,7 +112,7 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
         if state["redactions"]:
             reasons.append(f"redacted: {', '.join(state['redactions'])}")
             approvers.add("seller_lawyer")
-        kinds = {d["id"]: d["content_kind"] for d in state["documents"]}
+        kinds = {c["id"]: c["content_kind"] for c in state["chunks"]}
         if any(kinds.get(c) == "summary" for c in state["citations"]):
             reasons.append("cites a summary_only document")
             approvers.add("seller_lawyer")

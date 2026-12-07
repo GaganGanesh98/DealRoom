@@ -29,7 +29,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["data_room", "mcp_server", "seller_agent", "buyer_agent", "evals", "workflow", "api", "redteam"]
+packages = ["data_room", "ingest", "mcp_server", "seller_agent", "buyer_agent", "evals", "workflow", "api", "redteam"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

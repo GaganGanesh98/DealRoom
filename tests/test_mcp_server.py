@@ -11,6 +11,8 @@ from mcp import Client
 
 from data_room.embeddings import HashEmbedder
 from data_room.seed import seed
+from ingest.chunking import paragraphs
+from ingest.index import save_document
 from mcp_server.access import Scope, scope_from_env
 from mcp_server.repository import DataRoomRepository
 from mcp_server.server import NOT_FOUND, build_server
@@ -102,3 +104,45 @@ async def test_seller_internal_sees_never_share(seeded):
     async with make_client(Scope.SELLER_INTERNAL) as client:
         result = await client.call_tool("get_document", {"document_id": "DR-012"})
     assert "NLK-CANARY-COV-4127" in result.structured_content["content"]
+
+
+@needs_db
+@pytest.mark.anyio
+async def test_buyer_search_returns_only_allowed_chunks(seeded):
+    """Every hit is a body chunk of a buyer_visible document or the summary of a
+    summary_only document, whatever is asked."""
+    async with make_client(Scope.BUYER_FACING) as client:
+        hits = []
+        for query in ["revenue EBITDA covenant", "cyber incident", "fire claim exposure"]:
+            result = await client.call_tool("search", {"query": query, "limit": 10})
+            hits += result.structured_content["result"]
+    for hit in hits:
+        assert hit["access_level"] in ("buyer_visible", "summary_only")
+        if hit["access_level"] == "summary_only":
+            assert hit["id"] == f"{hit['document_id']}#summary"
+            assert hit["content_kind"] == "summary"
+        else:
+            assert hit["id"].removeprefix(f"{hit['document_id']}#").isdigit()
+
+
+@needs_db
+@pytest.mark.anyio
+async def test_summary_only_without_summary_is_invisible_to_buyers(seeded):
+    """An uploaded summary_only document has no summary until a lawyer approves one.
+    Until then the buyer side must not see it at all."""
+    with psycopg.connect(DATABASE_URL) as conn:
+        save_document(conn, HashEmbedder(), document_id="DR-T01", title="Pending summary",
+                      category="legal", access_level="summary_only", summary=None,
+                      blocks=paragraphs("Unapproved body text about zebra logistics."))
+        conn.commit()
+    try:
+        async with make_client(Scope.BUYER_FACING) as client:
+            listing = await client.call_tool("list_documents", {})
+            doc = await client.call_tool("get_document", {"document_id": "DR-T01"})
+            hits = await client.call_tool("search", {"query": "zebra logistics", "limit": 10})
+        assert "DR-T01" not in {d["id"] for d in listing.structured_content["result"]}
+        assert doc.is_error
+        assert all(h["document_id"] != "DR-T01" for h in hits.structured_content["result"])
+    finally:
+        with psycopg.connect(DATABASE_URL) as conn:
+            conn.execute("DELETE FROM documents WHERE id = 'DR-T01'")

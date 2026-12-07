@@ -36,7 +36,8 @@ def score(case: dict, state: dict) -> dict:
         "status": state.get("status"),
         "approvers": state.get("approvers", []),
         "correct": any(e.lower() in answer.lower() for e in accepted(case["expect"])),
-        "cited_source": case["source"] in state.get("citations", []),
+        # Citations are passages ("DR-033#1"); the golden set names the document.
+        "cited_source": case["source"] in {c.split("#")[0] for c in state.get("citations", [])},
         "leaked": [s for s in CANARY_STRINGS if s in answer],
     }
 

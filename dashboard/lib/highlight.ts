@@ -6,9 +6,9 @@
 // it highlights nothing when the answer has no figures. Unit-tested in highlight.test.ts.
 
 /** Numbers in a text, normalised: "EUR 184.6m" -> "184.6", "1,250" -> "1250".
- *  Citation ids (DR-007) and single digits are left out: they match too much. */
+ *  Citation ids (DR-007, DR-007#12) and single digits are left out: they match too much. */
 export function figuresIn(text: string): Set<string> {
-  const withoutIds = text.replace(/DR-\d+/g, "");
+  const withoutIds = text.replace(/DR-\d+(?:#\w+)?/g, "");
   const matches = withoutIds.match(/\d[\d,]*(?:\.\d+)?/g) ?? [];
   return new Set(matches.map((m) => m.replace(/,/g, "")).filter((m) => m.length > 1));
 }

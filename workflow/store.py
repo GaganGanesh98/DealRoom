@@ -10,6 +10,11 @@ import psycopg
 APPROVER_ROLES = {"seller_cfo", "seller_lawyer"}
 
 
+def document_ids(chunk_ids: list[str]) -> list[str]:
+    """"DR-012#2", "DR-012#3", "DR-004#summary" -> "DR-012", "DR-004" (order kept)."""
+    return list(dict.fromkeys(c.split("#")[0] for c in chunk_ids))
+
+
 class NotAllowed(Exception):
     """The caller's role may not do this."""
 
@@ -56,10 +61,10 @@ class WorkflowStore:
         """Store what the seller agent produced: sent at once, or held for approval."""
         needs = state["approvers"]
         status = "pending" if state["status"] == "needs_approval" else "sent"
-        docs = [d["id"] for d in state["documents"]]
+        chunk_ids = [c["id"] for c in state["chunks"]]
         with self._connect() as conn, conn.cursor() as cur:
-            self._audit(cur, "seller_agent", "agent", "documents_retrieved", qid, docs,
-                        trace_id=trace_id)
+            self._audit(cur, "seller_agent", "agent", "documents_retrieved", qid,
+                        document_ids(chunk_ids), {"chunk_ids": chunk_ids}, trace_id)
             cur.execute(
                 "INSERT INTO answers (question_id, draft, final_answer, citations, reasons, "
                 "approvals_needed, status) VALUES (%s, %s, %s, %s, %s, %s, %s)",
@@ -67,9 +72,11 @@ class WorkflowStore:
                  state["citations"], state["reasons"], needs, status),
             )
             action = "answer_held_for_approval" if needs else "answer_sent"
-            self._audit(cur, "seller_agent", "agent", action, qid, state["citations"],
+            self._audit(cur, "seller_agent", "agent", action, qid,
+                        document_ids(state["citations"]),
                         {"reasons": state["reasons"], "approvals_needed": needs,
-                         "redactions": state["redactions"]}, trace_id)
+                         "redactions": state["redactions"], "citations": state["citations"]},
+                        trace_id)
 
     def pending(self, role: str) -> list[PendingAnswer]:
         """Answers waiting for this role's approval."""

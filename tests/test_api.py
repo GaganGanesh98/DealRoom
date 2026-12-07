@@ -32,8 +32,8 @@ def held_question():
     store = WorkflowStore(DATABASE_URL)
     qid = store.record_question("Revenue FY2025?", "buyer_agent")
     store.record_outcome(qid, {
-        "answer": "Revenue was EUR 184.6m.", "citations": ["DR-007"],
-        "documents": [{"id": "DR-007"}], "reasons": ["answer touches financials"],
+        "answer": "Revenue was EUR 184.6m.", "citations": ["DR-007#1"],
+        "chunks": [{"id": "DR-007#1"}], "reasons": ["answer touches financials"],
         "approvers": ["seller_cfo"], "redactions": [], "status": "needs_approval"})
     return qid
 

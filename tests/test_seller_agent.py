@@ -74,7 +74,7 @@ async def test_grounded_answer_is_ready_to_send(seeded):
     state = await run("How many trucks are in the fleet register?", chat)
     assert state["status"] == "ready_to_send"
     assert state["answer"].startswith("Nordlicht runs 212 trucks")
-    assert state["citations"] == ["DR-033"]
+    assert state["citations"] == ["DR-033#1"]  # document citation expanded to its passage
 
 
 @needs_db
@@ -128,3 +128,13 @@ async def test_routing_blocks_a_model_not_in_the_policy(seeded):
         with pytest.raises(ModelNotAllowed):
             await graph.ainvoke({"question": "What was revenue in FY2025?"})
     assert chat.seen == []  # nothing was sent
+
+
+def test_document_citation_expands_to_its_retrieved_chunks():
+    from seller_agent.graph import expand_citations
+
+    chunks = [{"id": "DR-012#1", "document_id": "DR-012"},
+              {"id": "DR-012#3", "document_id": "DR-012"},
+              {"id": "DR-004#summary", "document_id": "DR-004"}]
+    assert expand_citations(["DR-012", "DR-004#summary", "DR-099"], chunks) == [
+        "DR-012#1", "DR-012#3", "DR-004#summary", "DR-099"]  # DR-099 is left for redaction
