@@ -1,6 +1,7 @@
 """Calling the model and getting back data the code can trust."""
 
 import os
+import time
 from collections.abc import Callable
 from typing import Literal
 
@@ -31,14 +32,21 @@ def litellm_chat(model: str | None = None) -> ChatFn:
     chosen = model or selected_model()
 
     def chat(messages: list[dict]) -> str:
-        response = litellm.completion(
-            model=chosen,
-            messages=messages,
-            temperature=0,
-            response_format={"type": "json_object"},
-            num_retries=3,  # free-tier rate limits: back off and retry
-        )
-        return response.choices[0].message.content
+        # Free tiers cap tokens per minute. Wait for the window to reset instead of failing.
+        for attempt in range(8):
+            try:
+                response = litellm.completion(
+                    model=chosen,
+                    messages=messages,
+                    temperature=0,
+                    response_format={"type": "json_object"},
+                )
+                return response.choices[0].message.content
+            except litellm.RateLimitError:
+                if attempt == 7:
+                    raise
+                time.sleep(min(10 * (attempt + 1), 60))
+        raise AssertionError("unreachable")
 
     return chat
 
