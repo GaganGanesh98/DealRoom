@@ -51,7 +51,8 @@ def build_graph(dataroom: DataRoom, chat: ChatFn, model: str | None = None,
         if routing:  # raises before any text is sent to a model that may not see it
             check_allowed(model, state["documents"], policy)
         context = "\n\n".join(
-            f'<document id="{d["id"]}" title="{d["title"]}" kind="{d["content_kind"]}">\n'
+            f'<document id="{d["id"]}" title="{d["title"]}" kind="{d["content_kind"]}" '
+            f'access="{d["access_level"]}">\n'
             f'{d["content"]}\n</document>'
             for d in state["documents"]
         )
