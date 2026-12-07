@@ -111,6 +111,17 @@ class WorkflowStore:
                         detail={"edited": edited_answer is not None, "remaining": remaining})
         return status
 
+    def overview(self) -> list[dict]:
+        """Every question with its answer status (None if not answered yet), for dashboards."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT q.id, q.question, q.asked_by, q.created_at, a.status, "
+                "a.approvals_needed, a.reasons FROM questions q "
+                "LEFT JOIN answers a ON a.question_id = q.id ORDER BY q.id").fetchall()
+        keys = ["question_id", "question", "asked_by", "created_at", "answer_status",
+                "approvals_needed", "reasons"]
+        return [dict(zip(keys, r, strict=True)) for r in rows]
+
     def audit_trail(self, qid: str) -> list[tuple]:
         with self._connect() as conn:
             return conn.execute(

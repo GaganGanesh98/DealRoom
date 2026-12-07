@@ -4,11 +4,13 @@ Run: uvicorn api.main:app --port 8000
 """
 
 import os
+from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from api.auth import User, require
+from api.dashboard import DashboardView, build_view, side_of, sla_hours
 from api.webhook import router as webhook_router
 from workflow.store import NotAllowed, WorkflowStore, released_answers
 
@@ -62,3 +64,9 @@ def decide(question_id: str, decision: Decision,
     except NotAllowed as error:
         raise HTTPException(403, str(error)) from None
     return {"question_id": question_id, "status": new_status}
+
+
+@app.get("/dashboard", response_model=DashboardView)
+def dashboard(user: User = Depends(require("dashboard:read")),
+              store: WorkflowStore = Depends(get_store)):
+    return build_view(store.overview(), side_of(user.role), datetime.now(UTC), sla_hours())
