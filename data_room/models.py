@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MANIFEST_PATH = Path(__file__).parent / "manifest.yaml"
+DOCUMENTS_DIR = Path(__file__).parent / "documents"
 
 Category = Literal[
     "corporate", "financial", "commercial", "legal", "hr", "it", "operations", "esg", "tax"
@@ -44,3 +45,8 @@ def load_manifest(path: Path = MANIFEST_PATH) -> list[DocumentMeta]:
     if duplicates:
         raise ValueError(f"duplicate document ids: {sorted(duplicates)}")
     return docs
+
+
+def load_text(doc_id: str, documents_dir: Path = DOCUMENTS_DIR) -> str:
+    """Full text of one document. Callers must check access before using this."""
+    return (documents_dir / f"{doc_id}.md").read_text(encoding="utf-8")
