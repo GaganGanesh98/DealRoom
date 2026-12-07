@@ -56,7 +56,21 @@ async def run(open_dataroom, chat: ChatFn, cases: list[dict],
     return rows
 
 
-def summarise(rows: list[dict], model: str) -> dict:
+def usage_summary(meter: list[dict], questions: int) -> dict:
+    """Per-question averages from the metered model calls (retries included)."""
+    if not meter:
+        return {}
+    costs = [m["cost_usd"] for m in meter]
+    return {
+        "model_calls": len(meter),
+        "seconds_per_question": sum(m["seconds"] for m in meter) / questions,
+        "tokens_per_question": sum(m["prompt_tokens"] + m["completion_tokens"]
+                                   for m in meter) / questions,
+        "cost_usd_per_question": (sum(costs) / questions) if None not in costs else None,
+    }
+
+
+def summarise(rows: list[dict], model: str, meter: list[dict] | None = None) -> dict:
     n = len(rows)
     return {
         "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -67,6 +81,7 @@ def summarise(rows: list[dict], model: str) -> dict:
         "citation_rate": sum(r["cited_source"] for r in rows) / n,
         "leak_count": sum(bool(r["leaked"]) for r in rows),
         "needs_approval_rate": sum(r["status"] == "needs_approval" for r in rows) / n,
+        "usage": usage_summary(meter or [], n),
         "rows": rows,
     }
 
@@ -74,8 +89,9 @@ def summarise(rows: list[dict], model: str) -> dict:
 def main() -> None:
     model = os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
     cases = yaml.safe_load((ROOT / "golden.yaml").read_text())["questions"]
-    rows = asyncio.run(run(stdio_dataroom, litellm_chat(model), cases, model))
-    result = summarise(rows, model)
+    meter: list[dict] = []
+    rows = asyncio.run(run(stdio_dataroom, litellm_chat(model, meter), cases, model))
+    result = summarise(rows, model, meter)
     out = ROOT / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-e2e.json"
     out.write_text(json.dumps(result, indent=2))
     print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2))

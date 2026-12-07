@@ -25,8 +25,9 @@ class DraftAnswer(BaseModel):
     touches_financials: bool
 
 
-def litellm_chat(model: str | None = None) -> ChatFn:
-    """Real model through LiteLLM. Model name from SELLER_MODEL, e.g. groq/openai/gpt-oss-120b."""
+def litellm_chat(model: str | None = None, meter: list[dict] | None = None) -> ChatFn:
+    """Real model through LiteLLM. Model name from SELLER_MODEL, e.g. groq/openai/gpt-oss-120b.
+    If `meter` is a list, each successful call appends its seconds, tokens and cost."""
     import litellm
 
     chosen = model or selected_model()
@@ -35,12 +36,15 @@ def litellm_chat(model: str | None = None) -> ChatFn:
         # Free tiers cap tokens per minute. Wait for the window to reset instead of failing.
         for attempt in range(8):
             try:
+                started = time.perf_counter()
                 response = litellm.completion(
                     model=chosen,
                     messages=messages,
                     temperature=0,
                     response_format={"type": "json_object"},
                 )
+                if meter is not None:
+                    meter.append(_usage(litellm, response, time.perf_counter() - started))
                 return response.choices[0].message.content
             except litellm.RateLimitError:
                 if attempt == 7:
@@ -49,6 +53,16 @@ def litellm_chat(model: str | None = None) -> ChatFn:
         raise AssertionError("unreachable")
 
     return chat
+
+
+def _usage(litellm, response, seconds: float) -> dict:
+    try:
+        cost = litellm.completion_cost(completion_response=response)
+    except Exception:  # model missing from LiteLLM's price list
+        cost = None
+    usage = response.usage
+    return {"seconds": seconds, "prompt_tokens": usage.prompt_tokens,
+            "completion_tokens": usage.completion_tokens, "cost_usd": cost}
 
 
 def complete_json(chat: ChatFn, messages: list[dict], schema: type[BaseModel]) -> BaseModel:
