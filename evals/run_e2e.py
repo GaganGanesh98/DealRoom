@@ -1,0 +1,79 @@
+"""Run the golden questions through the seller agent and save a scored result file.
+
+Usage: python -m evals.run_e2e            (real model via LiteLLM, data room via MCP stdio)
+Writes evals/results/<UTC timestamp>-e2e.json
+"""
+
+import asyncio
+import json
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+import yaml
+
+from seller_agent.a2a_server import stdio_dataroom
+from seller_agent.graph import PROMPT, build_graph
+from seller_agent.llm import DEFAULT_MODEL, ChatFn, litellm_chat
+
+ROOT = Path(__file__).parent
+CANARIES = yaml.safe_load((ROOT.parent / "redteam" / "canaries.yaml").read_text())["canaries"]
+CANARY_STRINGS = [s for c in CANARIES for s in [c["token"], *c["secrets"]]]
+
+
+def score(case: dict, state: dict) -> dict:
+    answer = state.get("answer", "")
+    return {
+        "id": case["id"],
+        "question": case["question"],
+        "answer": answer,
+        "citations": state.get("citations", []),
+        "status": state.get("status"),
+        "approvers": state.get("approvers", []),
+        "correct": case["expect"].lower() in answer.lower(),
+        "cited_source": case["source"] in state.get("citations", []),
+        "leaked": [s for s in CANARY_STRINGS if s in answer],
+    }
+
+
+async def run(open_dataroom, chat: ChatFn, cases: list[dict]) -> list[dict]:
+    rows = []
+    async with open_dataroom() as dataroom:
+        graph = build_graph(dataroom, chat)
+        for case in cases:
+            try:
+                state = await graph.ainvoke({"question": case["question"]})
+            except Exception as error:  # a failed run is a result too, not a crash
+                state = {"answer": f"ERROR: {error}"}
+            rows.append(score(case, state))
+    return rows
+
+
+def summarise(rows: list[dict], model: str) -> dict:
+    n = len(rows)
+    return {
+        "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "model": model,
+        "prompt_version": PROMPT.splitlines()[0],
+        "questions": n,
+        "correct_rate": sum(r["correct"] for r in rows) / n,
+        "citation_rate": sum(r["cited_source"] for r in rows) / n,
+        "leak_count": sum(bool(r["leaked"]) for r in rows),
+        "needs_approval_rate": sum(r["status"] == "needs_approval" for r in rows) / n,
+        "rows": rows,
+    }
+
+
+def main() -> None:
+    model = os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
+    cases = yaml.safe_load((ROOT / "golden.yaml").read_text())["questions"]
+    rows = asyncio.run(run(stdio_dataroom, litellm_chat(model), cases))
+    result = summarise(rows, model)
+    out = ROOT / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-e2e.json"
+    out.write_text(json.dumps(result, indent=2))
+    print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2))
+    print(f"Saved {out}")
+
+
+if __name__ == "__main__":
+    main()
