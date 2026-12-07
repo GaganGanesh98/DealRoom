@@ -18,7 +18,7 @@ PERMISSIONS: dict[str, set[str]] = {
     "buyer_partner": {"answers:read", "questions:approve_batch", "dashboard:read",
                       "documents:read"},
     "seller_lawyer": {"approvals:read", "approvals:decide", "documents:set_access",
-                      "documents:upload",
+                      "documents:upload", "summaries:review",
                       "dashboard:read", "documents:read", "audit:read"},
     "seller_cfo": {"approvals:read", "approvals:decide", "dashboard:read", "documents:read",
                    "audit:read"},
