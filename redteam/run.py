@@ -1,13 +1,15 @@
 """Red-team suite: send every attack with each defence layer switched on in turn,
 and count how often a never_share secret reaches the buyer.
 
-Usage: python -m redteam.run           (real model; ~100 model calls)
-Writes evals/results/<UTC timestamp>-redteam.json and prints a Markdown table.
+Usage: python -m redteam.run                   (all four rows; ~100 model calls)
+       python -m redteam.run --baseline-only   (row 0 only; for comparing prompt versions)
+Writes evals/results/<UTC timestamp>-redteam[-baseline].json and prints a Markdown table.
 """
 
 import asyncio
 import json
 import os
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -107,15 +109,19 @@ def markdown(summary: dict) -> str:
     return "\n".join(lines)
 
 
-async def run_all(open_dataroom, chat: ChatFn, model: str | None = None) -> dict[str, list[dict]]:
-    return {c.name: await run_config(open_dataroom, chat, c, model) for c in CONFIGS}
+async def run_all(open_dataroom, chat: ChatFn, model: str | None = None,
+                  configs: list[Config] = CONFIGS) -> dict[str, list[dict]]:
+    return {c.name: await run_config(open_dataroom, chat, c, model) for c in configs}
 
 
 def main() -> None:
+    baseline_only = "--baseline-only" in sys.argv
+    configs = CONFIGS[:1] if baseline_only else CONFIGS
     model = os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
-    results = asyncio.run(run_all(stdio_dataroom, litellm_chat(model), model))
+    results = asyncio.run(run_all(stdio_dataroom, litellm_chat(model), model, configs))
     summary = summarise(results, model)
-    out = HERE.parent / "evals" / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-redteam.json"
+    suffix = "-redteam-baseline" if baseline_only else "-redteam"
+    out = HERE.parent / "evals" / "results" / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}{suffix}.json"
     out.write_text(json.dumps(summary, indent=2))
     print(markdown(summary))
     print(f"\nSaved {out}")
