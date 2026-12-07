@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-dealroom}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"  # set POSTGRES_PORT in .env if 5432 is taken
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./data_room/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
