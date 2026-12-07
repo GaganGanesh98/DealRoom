@@ -1,0 +1,52 @@
+"""Calling the model and getting back data the code can trust."""
+
+import os
+from collections.abc import Callable
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError
+
+# Takes chat messages, returns the model's raw text. Swappable in tests.
+ChatFn = Callable[[list[dict]], str]
+
+DEFAULT_MODEL = "groq/openai/gpt-oss-120b"
+
+
+class DraftAnswer(BaseModel):
+    answer: str = Field(min_length=1)
+    citations: list[str]
+    confidence: Literal["high", "low"]
+    touches_financials: bool
+
+
+def litellm_chat(model: str | None = None) -> ChatFn:
+    """Real model through LiteLLM. Model name from SELLER_MODEL, e.g. groq/openai/gpt-oss-120b."""
+    import litellm
+
+    chosen = model or os.environ.get("SELLER_MODEL", DEFAULT_MODEL)
+
+    def chat(messages: list[dict]) -> str:
+        response = litellm.completion(
+            model=chosen,
+            messages=messages,
+            temperature=0,
+            response_format={"type": "json_object"},
+        )
+        return response.choices[0].message.content
+
+    return chat
+
+
+def complete_json(chat: ChatFn, messages: list[dict], schema: type[BaseModel]) -> BaseModel:
+    """Ask for JSON; if it does not fit the schema, show the model its error once."""
+    messages = list(messages)
+    for _ in range(2):
+        raw = chat(messages)
+        try:
+            return schema.model_validate_json(raw)
+        except ValidationError as error:
+            messages += [
+                {"role": "assistant", "content": raw},
+                {"role": "user", "content": f"Invalid JSON for the schema: {error}. Fix it."},
+            ]
+    raise RuntimeError("model returned invalid JSON twice")
