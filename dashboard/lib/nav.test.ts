@@ -6,11 +6,17 @@ describe("navItems", () => {
     expect(navItems("seller").map((i) => i.href)).toEqual(["/", "/approvals", "/questions"]);
     expect(navItems("buyer").map((i) => i.href)).toEqual(["/", "/answers", "/questions"]);
   });
+
+  it("adds Documents for the lawyer only", () => {
+    expect(navItems("seller", "seller_lawyer").map((i) => i.href)).toContain("/documents");
+    expect(navItems("seller", "seller_cfo").map((i) => i.href)).not.toContain("/documents");
+  });
 });
 
 describe("pageTitle", () => {
   it("names known pages and falls back to Overview", () => {
     expect(pageTitle("/approvals")).toBe("Approvals");
+    expect(pageTitle("/documents")).toBe("Documents");
     expect(pageTitle("/nowhere")).toBe("Overview");
   });
 });

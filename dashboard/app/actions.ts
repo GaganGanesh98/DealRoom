@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
-  ApiError, decide, type DecisionInput, demoEnabled, demoToken, getDocument, getTrail, TOKEN_COOKIE,
+  ApiError, decide, type DecisionInput, decideSummary, demoEnabled, demoToken, getDocument, getTrail,
+  type SummaryDecisionInput, TOKEN_COOKIE, uploadDocument,
 } from "@/lib/api";
-import type { AuditEntry, DocumentView } from "@/lib/types";
+import type { AuditEntry, DocumentView, UploadResult } from "@/lib/types";
+import { errorDetail } from "@/lib/upload";
 import { isDemoRole } from "@/lib/nav";
 import { checkToken } from "@/lib/token";
 
@@ -76,4 +78,31 @@ export async function loadTrail(
     if (error instanceof ApiError) return { ok: false, error: `Could not load the trail (${error.status}).` };
     throw error;
   }
+}
+
+/** Uploads one file. Called once per file by the upload page, so each row gets its own
+ *  result; the API's reason (e.g. "blocked for buyer_visible: IBAN at p.2 ¶3") is passed on. */
+export async function uploadFile(
+  form: FormData,
+): Promise<{ ok: true; result: UploadResult } | { ok: false; error: string }> {
+  try {
+    const result = await uploadDocument(form);
+    revalidatePath("/documents");
+    return { ok: true, result };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: errorDetail(error.message) };
+    throw error;
+  }
+}
+
+/** Approve (as drafted or with the lawyer's text) or reject a summary_only summary. */
+export async function decideSummaryAction(input: SummaryDecisionInput): Promise<ActionResult> {
+  try {
+    await decideSummary(input);
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: errorDetail(error.message) };
+    throw error;
+  }
+  revalidatePath("/documents");
+  return { ok: true };
 }

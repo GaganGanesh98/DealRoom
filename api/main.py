@@ -15,7 +15,7 @@ from api.demo import router as demo_router
 from api.uploads import router as uploads_router
 from api.webhook import router as webhook_router
 from mcp_server.access import Scope
-from mcp_server.repository import DataRoomRepository, DocumentView
+from mcp_server.repository import DataRoomRepository, DocumentView, Passage
 from workflow.store import NotAllowed, WorkflowStore, released_answers
 
 app = FastAPI(title="Deal Room API")
@@ -105,7 +105,11 @@ def question_trail(question_id: str, user: User = Depends(require("audit:read"))
     return entries
 
 
-@app.get("/documents/{document_id}", response_model=DocumentView)
+class DocumentWithPassages(DocumentView):
+    passages: list[Passage]  # the chunks a citation can point at, same access rule
+
+
+@app.get("/documents/{document_id}", response_model=DocumentWithPassages)
 def get_document(document_id: str, user: User = Depends(require("documents:read"))):
     """One data-room document, for the source preview behind a citation.
 
@@ -114,7 +118,8 @@ def get_document(document_id: str, user: User = Depends(require("documents:read"
     staff get the internal scope. The filter runs in SQL, so hidden text never leaves Postgres.
     """
     scope = Scope.BUYER_FACING if side_of(user.role) == "buyer" else Scope.SELLER_INTERNAL
-    document = DataRoomRepository(os.environ["DATABASE_URL"], scope).get_document(document_id)
+    repo = DataRoomRepository(os.environ["DATABASE_URL"], scope)
+    document = repo.get_document(document_id)
     if document is None:
         raise HTTPException(404, "document not found")  # same answer for hidden and missing
-    return document
+    return {**document.model_dump(), "passages": repo.passages(document_id)}

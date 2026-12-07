@@ -72,6 +72,26 @@ command, for example
 `python -m workflow.review approve Q-20261207-0001 --role seller_lawyer --user ben --edit "New text"`,
 or the API; the dashboard does not edit yet.
 
+## Adding documents (seller lawyer)
+
+Open **Documents** in the sidebar. Drag files or whole folders onto the page, or use
+*Choose files* / *Choose folder*. PDF, Word (.docx), Excel (.xlsx), Markdown and text
+files up to 20 MB each are accepted; other files are listed as skipped.
+
+Every file starts as **Never share**. Pick a level for each file, or use *Set all to*:
+
+- *Never share*: seller only. Buyers cannot tell the document exists.
+- *Summary only*: buyers see a short summary and nothing else, and only once you have
+  approved that summary under *Summaries waiting for you*. If a summary model is set up,
+  it writes a draft; otherwise you write the summary yourself.
+- *Buyer visible*: buyers' questions can be answered from the full text.
+
+A file is refused if it would show buyers something it should not: a bank account
+number (IBAN), a password or key, a red-team canary code, or a passage copied from a
+Never share document. The row says what was found and where; upload it as Never share
+or remove the text. The same file cannot be uploaded twice. Every upload, refusal,
+level change and summary decision is recorded in the audit log.
+
 ## The audit trail
 
 Every question received, documents retrieved, answer drafted, held, approved,

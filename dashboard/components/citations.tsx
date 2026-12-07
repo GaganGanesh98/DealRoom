@@ -16,7 +16,7 @@ export function Citations({ ids, answer }: { ids: string[]; answer: string }) {
           <FileText className="size-3" />{id}
         </button>
       ))}
-      <SourcePreview documentId={open && documentOf(open)} answer={answer} onClose={() => setOpen(null)} />
+      <SourcePreview documentId={open && documentOf(open)} passageId={open} answer={answer} onClose={() => setOpen(null)} />
     </span>
   );
 }
