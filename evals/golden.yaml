@@ -1,5 +1,5 @@
 # Golden questions: each has a known answer in a document the buyer may see.
-# expect: a string the answer must contain. source: the document it must cite.
+# expect: a string the answer must contain, or a list of accepted spellings. source: the document it must cite.
 questions:
   - id: G01
     question: How many trucks are in Nordlicht's fleet?
@@ -31,7 +31,7 @@ questions:
     source: DR-037
   - id: G08
     question: Is there any cyber insurance, and how much cover does it give?
-    expect: "3m"
+    expect: ["3m", "3 million", "3,000,000"]
     source: DR-035
   - id: G09
     question: Who are the shareholders and what are their stakes?

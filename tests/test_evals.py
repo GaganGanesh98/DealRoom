@@ -21,3 +21,8 @@ def test_summary_rates():
     assert summary["correct_rate"] == 0.5
     assert summary["needs_approval_rate"] == 0.5
     assert summary["prompt_version"].startswith("<!-- version")
+
+
+def test_any_accepted_spelling_counts_as_correct():
+    case = {**CASE, "expect": ["3m", "3 million"]}
+    assert score(case, {"answer": "Cover is EUR 3 million", "citations": []})["correct"]
