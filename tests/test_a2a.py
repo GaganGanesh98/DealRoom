@@ -97,3 +97,25 @@ async def test_buyer_tool_forwards_question_over_a2a(seeded):
     reply = await buyer.tool_registry.registry["ask_seller"]._tool_func(
         question="How many trucks are in the fleet register?")
     assert "212 trucks" in reply
+
+
+@pytest.mark.anyio
+async def test_held_answer_is_stored_for_approval_with_reference(seeded):
+    from workflow.migrate import migrate
+    from workflow.store import WorkflowStore
+
+    with psycopg.connect(DATABASE_URL) as conn:
+        migrate(conn)
+    store = WorkflowStore(DATABASE_URL)
+    app = build_app(in_memory_dataroom,
+                    fixed_model("FY2025 revenue was EUR 184.6m.", ["DR-007"], financial=True),
+                    SELLER_URL, store)
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=SELLER_URL)
+    seller = A2AAgent(endpoint=SELLER_URL,
+                      client_config=ClientConfig(httpx_client=http, streaming=False))
+    text = str(await seller.invoke_async(
+        "What was revenue in the audited financial statements FY2025?"))
+    qid = text.split("Reference: ")[1].strip()
+    pending = {p.question_id: p for p in store.pending("seller_cfo")}
+    assert "184.6" in pending[qid].draft  # the approver sees it, the buyer did not
+    assert "184.6" not in text

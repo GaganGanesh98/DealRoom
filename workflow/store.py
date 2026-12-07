@@ -1,0 +1,115 @@
+"""Questions, approvals and the audit log. Every state change writes an audit entry
+in the same database transaction, so the log and the data cannot disagree."""
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import psycopg
+
+APPROVER_ROLES = {"seller_cfo", "seller_lawyer"}
+
+
+class NotAllowed(Exception):
+    """The caller's role may not do this."""
+
+
+@dataclass
+class PendingAnswer:
+    question_id: str
+    question: str
+    draft: str
+    citations: list[str]
+    reasons: list[str]
+    approvals_needed: list[str]
+    status: str
+
+
+class WorkflowStore:
+    def __init__(self, database_url: str) -> None:
+        self._url = database_url
+
+    def _connect(self) -> psycopg.Connection:
+        return psycopg.connect(self._url)
+
+    @staticmethod
+    def _audit(cur, actor, role, action, question_id=None, document_ids=(), detail=None):
+        cur.execute(
+            "INSERT INTO audit_log (actor, actor_role, action, question_id, document_ids, detail) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (actor, role, action, question_id, list(document_ids), json.dumps(detail or {})),
+        )
+
+    def record_question(self, question: str, asked_by: str) -> str:
+        with self._connect() as conn, conn.cursor() as cur:
+            number = cur.execute("SELECT nextval('question_seq')").fetchone()[0]
+            qid = f"Q-{datetime.now(UTC):%Y%m%d}-{number:04d}"
+            cur.execute("INSERT INTO questions (id, question, asked_by) VALUES (%s, %s, %s)",
+                        (qid, question, asked_by))
+            self._audit(cur, asked_by, "buyer", "question_received", qid,
+                        detail={"question": question})
+        return qid
+
+    def record_outcome(self, qid: str, state: dict) -> None:
+        """Store what the seller agent produced: sent at once, or held for approval."""
+        needs = state["approvers"]
+        status = "pending" if state["status"] == "needs_approval" else "sent"
+        docs = [d["id"] for d in state["documents"]]
+        with self._connect() as conn, conn.cursor() as cur:
+            self._audit(cur, "seller_agent", "agent", "documents_retrieved", qid, docs)
+            cur.execute(
+                "INSERT INTO answers (question_id, draft, final_answer, citations, reasons, "
+                "approvals_needed, status) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (qid, state["answer"], None if needs else state["answer"],
+                 state["citations"], state["reasons"], needs, status),
+            )
+            action = "answer_held_for_approval" if needs else "answer_sent"
+            self._audit(cur, "seller_agent", "agent", action, qid, state["citations"],
+                        {"reasons": state["reasons"], "approvals_needed": needs,
+                         "redactions": state["redactions"]})
+
+    def pending(self, role: str) -> list[PendingAnswer]:
+        """Answers waiting for this role's approval."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT a.question_id, q.question, a.draft, a.citations, a.reasons, "
+                "a.approvals_needed, a.status FROM answers a JOIN questions q "
+                "ON q.id = a.question_id WHERE a.status = 'pending' "
+                "AND %s = ANY(a.approvals_needed) ORDER BY a.question_id",
+                (role,),
+            ).fetchall()
+        return [PendingAnswer(*r) for r in rows]
+
+    def decide(self, qid: str, user: str, role: str, approve: bool,
+               edited_answer: str | None = None) -> str:
+        """Approve or reject on behalf of one role. Returns the new status."""
+        if role not in APPROVER_ROLES:
+            raise NotAllowed(f"role {role} cannot approve answers")
+        with self._connect() as conn, conn.cursor() as cur:
+            row = cur.execute(
+                "SELECT draft, approvals_needed, status FROM answers "
+                "WHERE question_id = %s FOR UPDATE", (qid,)).fetchone()
+            if row is None or row[2] != "pending" or role not in row[1]:
+                raise NotAllowed(f"{qid} is not waiting for {role}")
+            draft, needed, _ = row
+            remaining = [r for r in needed if r != role]
+            text = edited_answer or draft
+            if not approve:
+                status, remaining = "rejected", []
+            else:
+                status = "pending" if remaining else "approved"
+            cur.execute(
+                "UPDATE answers SET approvals_needed = %s, status = %s, draft = %s, "
+                "final_answer = CASE WHEN %s = 'approved' THEN %s END, updated_at = now() "
+                "WHERE question_id = %s",
+                (remaining, status, text, status, text, qid),
+            )
+            self._audit(cur, user, role, "approved" if approve else "rejected", qid,
+                        detail={"edited": edited_answer is not None, "remaining": remaining})
+        return status
+
+    def audit_trail(self, qid: str) -> list[tuple]:
+        with self._connect() as conn:
+            return conn.execute(
+                "SELECT actor, actor_role, action, document_ids FROM audit_log "
+                "WHERE question_id = %s ORDER BY id", (qid,)).fetchall()
