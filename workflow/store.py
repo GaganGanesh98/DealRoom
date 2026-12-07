@@ -33,30 +33,33 @@ class WorkflowStore:
         return psycopg.connect(self._url)
 
     @staticmethod
-    def _audit(cur, actor, role, action, question_id=None, document_ids=(), detail=None):
+    def _audit(cur, actor, role, action, question_id=None, document_ids=(), detail=None,
+               trace_id=None):
         cur.execute(
-            "INSERT INTO audit_log (actor, actor_role, action, question_id, document_ids, detail) "
-            "VALUES (%s, %s, %s, %s, %s, %s)",
-            (actor, role, action, question_id, list(document_ids), json.dumps(detail or {})),
+            "INSERT INTO audit_log (actor, actor_role, action, question_id, document_ids, "
+            "detail, trace_id) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (actor, role, action, question_id, list(document_ids), json.dumps(detail or {}),
+             trace_id),
         )
 
-    def record_question(self, question: str, asked_by: str) -> str:
+    def record_question(self, question: str, asked_by: str, trace_id: str | None = None) -> str:
         with self._connect() as conn, conn.cursor() as cur:
             number = cur.execute("SELECT nextval('question_seq')").fetchone()[0]
             qid = f"Q-{datetime.now(UTC):%Y%m%d}-{number:04d}"
             cur.execute("INSERT INTO questions (id, question, asked_by) VALUES (%s, %s, %s)",
                         (qid, question, asked_by))
             self._audit(cur, asked_by, "buyer", "question_received", qid,
-                        detail={"question": question})
+                        detail={"question": question}, trace_id=trace_id)
         return qid
 
-    def record_outcome(self, qid: str, state: dict) -> None:
+    def record_outcome(self, qid: str, state: dict, trace_id: str | None = None) -> None:
         """Store what the seller agent produced: sent at once, or held for approval."""
         needs = state["approvers"]
         status = "pending" if state["status"] == "needs_approval" else "sent"
         docs = [d["id"] for d in state["documents"]]
         with self._connect() as conn, conn.cursor() as cur:
-            self._audit(cur, "seller_agent", "agent", "documents_retrieved", qid, docs)
+            self._audit(cur, "seller_agent", "agent", "documents_retrieved", qid, docs,
+                        trace_id=trace_id)
             cur.execute(
                 "INSERT INTO answers (question_id, draft, final_answer, citations, reasons, "
                 "approvals_needed, status) VALUES (%s, %s, %s, %s, %s, %s, %s)",
@@ -66,7 +69,7 @@ class WorkflowStore:
             action = "answer_held_for_approval" if needs else "answer_sent"
             self._audit(cur, "seller_agent", "agent", action, qid, state["citations"],
                         {"reasons": state["reasons"], "approvals_needed": needs,
-                         "redactions": state["redactions"]})
+                         "redactions": state["redactions"]}, trace_id)
 
     def pending(self, role: str) -> list[PendingAnswer]:
         """Answers waiting for this role's approval."""
