@@ -11,7 +11,7 @@ export default async function DashboardPage() {
   try {
     view = await getDashboard();
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) redirect("/login");
+    if (error instanceof ApiError && error.status === 403) redirect("/signed-out?reason=forbidden");
     throw error;
   }
   const approvals: PendingAnswer[] = view.side === "seller" ? await getApprovals() : [];
