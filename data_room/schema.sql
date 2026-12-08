@@ -43,3 +43,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS documents_sha256 ON documents (sha256);
 -- Uploaded documents are numbered DR-101, DR-102 ...; DR-001 to DR-040 are the seed.
 -- Keeping the DR- prefix matters: redaction and highlighting skip "DR-<digits>" as ids.
 CREATE SEQUENCE IF NOT EXISTS document_seq START 101;
+
+-- summary_only documents: buyers see only a summary, and only once a lawyer approved it.
+-- One review per document; a new request (e.g. after an access level change) replaces it.
+CREATE TABLE IF NOT EXISTS summary_reviews (
+    document_id  text PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+    draft        text NOT NULL,  -- model draft, or '' when no allowed model is configured
+    drafted_by   text NOT NULL,  -- model name, or 'none'
+    note         text,           -- why there is no draft, if there is none
+    status       text NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+    decided_by   text,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    decided_at   timestamptz
+);
