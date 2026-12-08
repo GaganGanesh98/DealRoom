@@ -1,17 +1,23 @@
 // All questions, most urgent first. Used on the overview (top few) and the Questions page.
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { DashboardView } from "@/lib/types";
+import type { DashboardView, QuestionRow } from "@/lib/types";
 import { byUrgency, formatAge } from "@/lib/view";
 
-export function QuestionsTable({ view, limit }: { view: DashboardView; limit?: number }) {
-  const rows = byUrgency(view.questions).slice(0, limit);
+type Props = { view: DashboardView; rows?: QuestionRow[]; limit?: number };
+
+/** rows: an already filtered list; defaults to every question in the view. */
+export function QuestionsTable({ view, rows: given, limit }: Props) {
+  const rows = byUrgency(given ?? view.questions).slice(0, limit);
   if (rows.length === 0) {
-    return <EmptyState icon={MessagesSquare} title="No questions yet"
-      description="Questions from the buyer agent appear here as soon as they arrive." />;
+    return given && view.questions.length > 0
+      ? <EmptyState icon={SearchX} title="No questions match"
+          description="Try another status or fewer search words." />
+      : <EmptyState icon={MessagesSquare} title="No questions yet"
+          description="Questions from the buyer agent appear here as soon as they arrive." />;
   }
   const seller = view.side === "seller";
   return (

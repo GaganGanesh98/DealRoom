@@ -1,6 +1,8 @@
 "use client";
-// Top bar: where you are, and the theme toggle. Search and the role switcher come later.
+// Top bar: where you are, search, and the theme toggle.
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { SearchBox } from "@/components/search-box";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { pageTitle } from "@/lib/nav";
 
@@ -11,7 +13,9 @@ export function Topbar() {
       <p className="text-sm text-muted-foreground">
         Nordlicht Logistik GmbH / <span className="font-medium text-foreground">{pageTitle(pathname)}</span>
       </p>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-2">
+        {/* useSearchParams needs a Suspense boundary in Next.js 15 */}
+        <Suspense><SearchBox /></Suspense>
         <ThemeToggle />
       </div>
     </header>
