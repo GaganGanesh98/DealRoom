@@ -5,7 +5,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { checkToken, displayClaims } from "./token";
-import type { DashboardView, DocumentView, PendingAnswer, ReleasedAnswer } from "./types";
+import type { AuditEntry, DashboardView, DocumentView, PendingAnswer, ReleasedAnswer } from "./types";
 
 export const TOKEN_COOKIE = "dealroom_token";
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
@@ -41,6 +41,10 @@ export const getApprovals = () => call<PendingAnswer[]>("/approvals");
 export const getAnswers = () => call<ReleasedAnswer[]>("/answers");
 // The API applies the data-room access rule for the caller's role.
 export const getDocument = (id: string) => call<DocumentView>(`/documents/${encodeURIComponent(id)}`);
+
+// Seller side only: the API refuses buyers (permission audit:read).
+export const getTrail = (questionId: string) =>
+  call<AuditEntry[]>(`/questions/${encodeURIComponent(questionId)}/trail`);
 
 /** Who is signed in, for display. Undefined when there is no usable token. */
 export async function currentUser() {

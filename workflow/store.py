@@ -130,6 +130,15 @@ class WorkflowStore:
                 "SELECT actor, actor_role, action, document_ids FROM audit_log "
                 "WHERE question_id = %s ORDER BY id", (qid,)).fetchall()
 
+    def audit_entries(self, qid: str) -> list[dict]:
+        """The full audit trail of one question, oldest first, for the dashboard timeline."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT at, actor, actor_role, action, document_ids, detail FROM audit_log "
+                "WHERE question_id = %s ORDER BY id", (qid,)).fetchall()
+        keys = ["at", "actor", "actor_role", "action", "document_ids", "detail"]
+        return [dict(zip(keys, r, strict=True)) for r in rows]
+
 
 @dataclass
 class DeliveredAnswer:

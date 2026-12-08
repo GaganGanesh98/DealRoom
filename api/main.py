@@ -81,6 +81,26 @@ def dashboard(user: User = Depends(require("dashboard:read")),
     return build_view(store.overview(), side_of(user.role), datetime.now(UTC), sla_hours())
 
 
+class AuditEntry(BaseModel):
+    at: datetime
+    actor: str
+    actor_role: str
+    action: str
+    document_ids: list[str]
+    detail: dict
+
+
+@app.get("/questions/{question_id}/trail", response_model=list[AuditEntry])
+def question_trail(question_id: str, user: User = Depends(require("audit:read")),
+                   store: WorkflowStore = Depends(get_store)):
+    """Everything that happened to one question, oldest first. Seller side only: the log
+    names every document retrieved, including ones the buyer may never see."""
+    entries = store.audit_entries(question_id)
+    if not entries:
+        raise HTTPException(404, "question not found")
+    return entries
+
+
 @app.get("/documents/{document_id}", response_model=DocumentView)
 def get_document(document_id: str, user: User = Depends(require("documents:read"))):
     """One data-room document, for the source preview behind a citation.
