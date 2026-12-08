@@ -2,6 +2,8 @@
 // so browser JavaScript never sees it; the API checks the role on every request.
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { checkToken } from "./token";
 import type { DashboardView, PendingAnswer, ReleasedAnswer } from "./types";
 
 export const TOKEN_COOKIE = "dealroom_token";
@@ -14,13 +16,19 @@ export class ApiError extends Error {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
-  if (!token) throw new ApiError(401, "not signed in");
+  const stored = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!stored) redirect("/login");
+  // A cookie set before tokens were checked, or one that has expired, is cleared
+  // instead of being sent: a non-ASCII value would crash fetch.
+  const checked = checkToken(stored);
+  if (!checked.ok) redirect(`/signed-out?reason=${checked.reason === "expired" ? "expired" : "malformed"}`);
+  const token = checked.token;
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
     cache: "no-store", // always live data
     headers: { ...init.headers, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   });
+  if (response.status === 401) redirect("/signed-out"); // rejected by the API, e.g. new API_SECRET
   if (!response.ok) throw new ApiError(response.status, await response.text());
   return response.json() as Promise<T>;
 }

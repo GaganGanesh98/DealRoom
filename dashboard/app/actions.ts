@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { decide, TOKEN_COOKIE } from "@/lib/api";
+import { checkToken } from "@/lib/token";
 
 export async function signIn(form: FormData) {
-  const token = String(form.get("token") ?? "").trim();
-  (await cookies()).set(TOKEN_COOKIE, token, {
+  const checked = checkToken(String(form.get("token") ?? ""));
+  if (!checked.ok) redirect(`/login?error=${checked.reason}`);
+  (await cookies()).set(TOKEN_COOKIE, checked.token, {
     httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/",
   });
   redirect("/");
