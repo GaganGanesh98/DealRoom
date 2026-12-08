@@ -1,7 +1,7 @@
 "use client";
 // Left navigation. A client component only because it highlights the current page,
 // which needs usePathname(); the data (side, counts, user) comes from the server layout.
-import { CheckSquare, LayoutDashboard, LogOut, MessageSquareText, MessagesSquare } from "lucide-react";
+import { CheckSquare, FileUp, LayoutDashboard, LogOut, MessageSquareText, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "@/app/actions";
@@ -13,6 +13,7 @@ const ICONS: Record<NavItem["icon"], React.ElementType> = {
   approvals: CheckSquare,
   answers: MessageSquareText,
   questions: MessagesSquare,
+  documents: FileUp,
 };
 
 type Props = { side: Side; pendingApprovals: number; user: { name: string; role: string } };
@@ -30,7 +31,7 @@ export function Sidebar({ side, pendingApprovals, user }: Props) {
       </div>
 
       <nav className="flex flex-col gap-1">
-        {navItems(side).map((item) => {
+        {navItems(side, user.role).map((item) => {
           const Icon = ICONS[item.icon];
           const active = pathname === item.href;
           return (

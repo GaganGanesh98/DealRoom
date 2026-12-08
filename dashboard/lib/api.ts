@@ -5,7 +5,9 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { checkToken, displayClaims } from "./token";
-import type { AuditEntry, DashboardView, DocumentView, PendingAnswer, ReleasedAnswer } from "./types";
+import type {
+  AuditEntry, DashboardView, DocumentView, PendingAnswer, ReleasedAnswer, SummaryReview, UploadResult,
+} from "./types";
 
 export const TOKEN_COOKIE = "dealroom_token";
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
@@ -27,7 +29,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
     cache: "no-store", // always live data
-    headers: { ...init.headers, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: {
+      ...init.headers,
+      Authorization: `Bearer ${token}`,
+      // JSON bodies are strings; a FormData body (file upload) sets its own multipart type.
+      ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
+    },
   });
   if (response.status === 401) redirect("/signed-out"); // rejected by the API, e.g. new API_SECRET
   if (!response.ok) throw new ApiError(response.status, await response.text());
@@ -64,6 +71,21 @@ export const decide = ({ questionId, approve, editedAnswer, reason }: DecisionIn
   call<{ status: string }>(`/approvals/${encodeURIComponent(questionId)}`, {
     method: "POST",
     body: JSON.stringify({ approve, edited_answer: editedAnswer ?? null, reason: reason ?? null }),
+  });
+
+// Seller lawyer only (documents:upload, summaries:review). The form carries file,
+// access_level and, for a file inside an uploaded folder, its path.
+export const uploadDocument = (form: FormData) =>
+  call<UploadResult>("/documents", { method: "POST", body: form });
+
+export const getSummaryReviews = () => call<SummaryReview[]>("/summaries");
+
+export type SummaryDecisionInput = { documentId: string; approve: boolean; summary?: string; reason?: string };
+
+export const decideSummary = ({ documentId, approve, summary, reason }: SummaryDecisionInput) =>
+  call<{ status: string }>(`/summaries/${encodeURIComponent(documentId)}`, {
+    method: "POST",
+    body: JSON.stringify({ approve, summary: summary ?? null, reason: reason ?? null }),
   });
 
 /** Demo mode: the role switcher and "Try as" buttons. The API must have DEMO_MODE=true too. */

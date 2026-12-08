@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figuresIn, highlightedLines } from "./highlight";
+import { figuresIn, highlightedLines, passageLines } from "./highlight";
 
 describe("figuresIn", () => {
   it("normalises figures and skips citation ids and single digits", () => {
@@ -21,5 +21,13 @@ describe("highlightedLines", () => {
 
   it("ignores years and marks nothing when the answer has no figures", () => {
     expect(highlightedLines(doc, "Yes, FY2025 was audited.").size).toBe(0);
+  });
+});
+
+describe("passageLines", () => {
+  it("marks exactly the lines of the cited passage", () => {
+    const doc = "# Leases\n\nHamburg depot until 2031.\nRent EUR 1.2m.\n\nBremen site sold.";
+    expect([...passageLines(doc, "Hamburg depot until 2031.\nRent EUR 1.2m.")]).toEqual([2, 3]);
+    expect(passageLines(doc, "Something else entirely").size).toBe(0);
   });
 });

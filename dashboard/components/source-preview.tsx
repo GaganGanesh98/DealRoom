@@ -1,6 +1,6 @@
 "use client";
-// Side panel that shows a cited document, with the lines the answer likely used
-// highlighted. Built on the native <dialog> element: showModal() gives the backdrop,
+// Side panel that shows a cited document, with the cited passage highlighted (or, for
+// older answers that cite only the document, the lines that share a figure with it). Built on the native <dialog> element: showModal() gives the backdrop,
 // focus trapping and Escape-to-close without a UI library.
 //
 // The document text is data from the data room. It is rendered as plain text (React
@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadDocument } from "@/app/actions";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { highlightedLines } from "@/lib/highlight";
+import { highlightedLines, passageLines } from "@/lib/highlight";
 import type { DocumentView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -22,9 +22,9 @@ const LEVEL = {
   never_share: { label: "Never share", variant: "danger" },
 } as const;
 
-type Props = { documentId: string | null; answer: string; onClose: () => void };
+type Props = { documentId: string | null; passageId?: string | null; answer: string; onClose: () => void };
 
-export function SourcePreview({ documentId, answer, onClose }: Props) {
+export function SourcePreview({ documentId, passageId, answer, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<State>({ status: "loading" });
 
@@ -47,7 +47,7 @@ export function SourcePreview({ documentId, answer, onClose }: Props) {
       <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
         <div className="flex items-start justify-between gap-4">
           <p className="inline-flex items-center gap-2 font-mono text-sm text-muted-foreground">
-            <FileText className="size-4" />{documentId}
+            <FileText className="size-4" />{passageId ?? documentId}
           </p>
           <button onClick={() => dialog.current?.close()} aria-label="Close" className="rounded p-1 text-muted-foreground hover:bg-muted">
             <X className="size-4" />
@@ -55,15 +55,16 @@ export function SourcePreview({ documentId, answer, onClose }: Props) {
         </div>
         {state.status === "loading" && <div className="space-y-3"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-64" /></div>}
         {state.status === "error" && <p role="alert" className="rounded-md border border-danger/40 bg-danger-muted p-3 text-sm text-danger">{state.error}</p>}
-        {state.status === "ready" && <DocumentBody document={state.document} answer={answer} />}
+        {state.status === "ready" && <DocumentBody document={state.document} passageId={passageId} answer={answer} />}
       </div>
     </dialog>
   );
 }
 
-function DocumentBody({ document, answer }: { document: DocumentView; answer: string }) {
+function DocumentBody({ document, passageId, answer }: { document: DocumentView; passageId?: string | null; answer: string }) {
   const lines = document.content.split("\n");
-  const hits = highlightedLines(document.content, answer);
+  const passage = document.passages.find((p) => p.id === passageId);
+  const hits = passage ? passageLines(document.content, passage.content) : highlightedLines(document.content, answer);
   const level = LEVEL[document.access_level];
   return (
     <>
@@ -75,9 +76,11 @@ function DocumentBody({ document, answer }: { document: DocumentView; answer: st
         </div>
         <h2 className="text-lg font-semibold leading-snug">{document.title}</h2>
         <p className="text-xs text-muted-foreground">
-          {hits.size > 0
-            ? "Highlighted: lines containing a figure from the answer."
-            : "No line shares a figure with the answer, so nothing is highlighted."}
+          {passage
+            ? `Highlighted: the cited passage, ${passage.location}.`
+            : hits.size > 0
+              ? "Highlighted: lines containing a figure from the answer."
+              : "No line shares a figure with the answer, so nothing is highlighted."}
         </p>
       </div>
       <div className="rounded-lg border p-4 text-sm leading-relaxed">

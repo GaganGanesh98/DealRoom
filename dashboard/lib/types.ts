@@ -41,6 +41,13 @@ export interface DocumentView {
   access_level: "buyer_visible" | "summary_only" | "never_share";
   content_kind: "full_text" | "summary"; // buyers get only the summary of summary_only documents
   content: string;
+  passages: Passage[]; // the chunks a citation like "DR-012#2" can point at
+}
+
+export interface Passage {
+  id: string; // "DR-012#2", or "DR-009#summary"
+  location: string; // "p.3 ¶2-4"
+  content: string;
 }
 
 export interface AuditEntry {
@@ -50,4 +57,25 @@ export interface AuditEntry {
   action: string; // question_received, documents_retrieved, answer_held_for_approval, ...
   document_ids: string[];
   detail: Record<string, unknown>;
+}
+
+export type AccessLevel = "buyer_visible" | "summary_only" | "never_share";
+
+/** POST /documents (api/uploads.py). */
+export interface UploadResult {
+  document_id: string;
+  title: string;
+  access_level: AccessLevel;
+  chunks: number;
+  visible_to_buyers: boolean; // false for never_share, and for summary_only until approved
+}
+
+/** GET /summaries: a summary_only document waiting for the lawyer. */
+export interface SummaryReview {
+  document_id: string;
+  title: string;
+  draft: string; // "" when no model was allowed to draft it
+  drafted_by: string; // model name, or "none"
+  note: string | null; // why there is no draft
+  created_at: string;
 }

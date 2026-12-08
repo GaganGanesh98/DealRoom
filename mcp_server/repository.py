@@ -43,6 +43,12 @@ class DocumentView(DocumentListing):
     content: str
 
 
+class Passage(BaseModel):
+    id: str  # "DR-012#2"
+    location: str  # "p.3 ¶2-4"
+    content: str
+
+
 class SearchHit(BaseModel):
     """One matching chunk. Its id ("DR-012#2", or "DR-004#summary") is what answers cite."""
     id: str
@@ -94,6 +100,21 @@ class DataRoomRepository:
             return None
         return DocumentView(id=row[0], title=row[1], category=row[2], access_level=row[3],
                             content_kind=self._kind(row[3]), content=row[4])
+
+    def passages(self, document_id: str) -> list[Passage]:
+        """The chunks of one document this caller may see, in reading order. For the
+        dashboard's source preview, so a citation like DR-012#2 can be highlighted exactly."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT c.document_id, c.position, c.kind, c.page, c.paragraph_start, "
+                "c.paragraph_end, d.title, d.access_level, c.text, 1.0 "
+                "FROM chunks c JOIN documents d ON d.id = c.document_id "
+                f"WHERE c.document_id = %s AND d.access_level = ANY(%s) "
+                f"AND {CHUNK_FILTER[self._scope]} ORDER BY c.position",
+                (document_id, self._levels),
+            ).fetchall()
+        return [Passage(id=h.id, location=h.location, content=h.content)
+                for h in (_hit(*row) for row in rows)]
 
     def search(self, query_vector: list[float], limit: int) -> list[SearchHit]:
         import numpy as np

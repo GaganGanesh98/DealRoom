@@ -1,9 +1,9 @@
-// Which lines of a cited document the answer most likely came from.
+// Which lines of a cited document to highlight in the source preview.
 //
-// The agent records which documents it cited, not which passage. So this is a
-// heuristic: a line is highlighted when it contains a figure that also appears in
-// the answer (184.6, 41.2, 52%). Good enough for numeric due-diligence answers;
-// it highlights nothing when the answer has no figures. Unit-tested in highlight.test.ts.
+// Answers cite passages ("DR-012#2"), so passageLines() can mark exactly the cited
+// passage. Older answers cite only the document ("DR-012"); for those, highlightedLines()
+// falls back to a heuristic: a line containing a figure that also appears in the answer.
+// Unit-tested in highlight.test.ts.
 
 /** Numbers in a text, normalised: "EUR 184.6m" -> "184.6", "1,250" -> "1250".
  *  Citation ids (DR-007, DR-007#12) and single digits are left out: they match too much. */
@@ -28,4 +28,14 @@ export function highlightedLines(content: string, answer: string): Set<number> {
 
 function isYear(figure: string): boolean {
   return /^(19|20)\d\d$/.test(figure);
+}
+
+/** Indexes of the document lines that belong to a passage. A passage is whole paragraphs
+ *  of the document, so every non-empty line of it appears in the passage text. */
+export function passageLines(content: string, passage: string): Set<number> {
+  const hits = new Set<number>();
+  content.split("\n").forEach((line, index) => {
+    if (line.trim() && passage.includes(line.trim())) hits.add(index);
+  });
+  return hits;
 }

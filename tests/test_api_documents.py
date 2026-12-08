@@ -34,11 +34,15 @@ def test_buyer_reads_a_buyer_visible_document_in_full(client):
     body = get(client, "buyer_analyst", "DR-007").json()
     assert body["content_kind"] == "full_text"
     assert "184.6" in body["content"]
+    assert body["passages"][0]["id"] == "DR-007#1"
+    assert body["passages"][0]["location"].startswith("¶1")
 
 
 def test_buyer_gets_only_the_summary_of_a_summary_only_document(client):
     body = get(client, "buyer_analyst", "DR-009").json()
     assert body["content_kind"] == "summary"
+    # The only passage a buyer gets is the summary: no body chunk, no hint of the full text.
+    assert [p["id"] for p in body["passages"]] == ["DR-009#summary"]
 
 
 def test_never_share_document_does_not_exist_for_the_buyer(client):
