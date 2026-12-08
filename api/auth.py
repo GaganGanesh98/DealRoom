@@ -13,6 +13,8 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from api.settings import MissingSecret, secret
+
 PERMISSIONS: dict[str, set[str]] = {
     "buyer_analyst": {"answers:read", "dashboard:read"},
     "buyer_partner": {"answers:read", "questions:approve_batch", "dashboard:read"},
@@ -30,7 +32,7 @@ class User:
 
 
 def _secret() -> str:
-    return os.environ["API_SECRET"]  # long random string, from .env only
+    return secret("API_SECRET")  # long random string, from .env only
 
 
 def _ttl_hours() -> float:
@@ -74,4 +76,7 @@ def require(permission: str):
 
 if __name__ == "__main__":
     hours = float(sys.argv[3]) if len(sys.argv) > 3 else None
-    print(issue_token(sys.argv[1], sys.argv[2], hours))
+    try:
+        print(issue_token(sys.argv[1], sys.argv[2], hours))
+    except (MissingSecret, ValueError) as error:
+        sys.exit(f"error: {error}")

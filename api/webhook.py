@@ -14,6 +14,7 @@ import time
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
+from api.settings import secret
 from workflow.store import WorkflowStore
 
 MAX_AGE_SECONDS = 300
@@ -52,7 +53,7 @@ async def intake_question(request: Request,
                           x_dealroom_signature: str = Header(),
                           store: WorkflowStore = Depends(get_store)):
     body = await request.body()  # raw bytes: the signature covers exactly what was sent
-    verify(os.environ["WEBHOOK_SECRET"], x_dealroom_timestamp, body,
+    verify(secret("WEBHOOK_SECRET"), x_dealroom_timestamp, body,
            x_dealroom_signature, time.time())
     try:
         incoming = IncomingQuestion.model_validate_json(body)
