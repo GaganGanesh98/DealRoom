@@ -1,9 +1,10 @@
 // Server-only calls to the FastAPI backend. The token lives in an httpOnly cookie,
 // so browser JavaScript never sees it; the API checks the role on every request.
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { checkToken } from "./token";
+import { checkToken, displayClaims } from "./token";
 import type { DashboardView, PendingAnswer, ReleasedAnswer } from "./types";
 
 export const TOKEN_COOKIE = "dealroom_token";
@@ -33,10 +34,18 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export const getDashboard = () => call<DashboardView>("/dashboard");
+// cache(): the layout and the page both need the view; within one request it is fetched once.
+export const getDashboard = cache(() => call<DashboardView>("/dashboard"));
 export const getApprovals = () => call<PendingAnswer[]>("/approvals");
 // Reading released answers marks newly approved ones as delivered (audited by the API).
 export const getAnswers = () => call<ReleasedAnswer[]>("/answers");
+/** Who is signed in, for display. Undefined when there is no usable token. */
+export async function currentUser() {
+  const stored = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const checked = stored ? checkToken(stored) : undefined;
+  return checked?.ok ? displayClaims(checked.token) : undefined;
+}
+
 export const decide = (questionId: string, approve: boolean) =>
   call<{ status: string }>(`/approvals/${encodeURIComponent(questionId)}`, {
     method: "POST",

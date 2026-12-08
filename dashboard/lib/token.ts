@@ -28,13 +28,26 @@ export function checkToken(raw: string, nowSeconds = Date.now() / 1000): TokenCh
   return { ok: true, token };
 }
 
-// Reads the exp claim without verifying the signature: only the API can verify,
-// this is just to give a clear message early.
-function expiry(token: string): number | undefined {
+// Reads the payload without verifying the signature: only the API can verify.
+// The dashboard uses it for early messages and display, never to decide access.
+function payload(token: string): Record<string, unknown> | undefined {
   try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
-    return typeof payload.exp === "number" ? payload.exp : undefined;
+    return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
   } catch {
     return undefined;
   }
+}
+
+function expiry(token: string): number | undefined {
+  const exp = payload(token)?.exp;
+  return typeof exp === "number" ? exp : undefined;
+}
+
+/** Name and role for the sidebar. Display only: the API checks the role on every request. */
+export function displayClaims(token: string): { name: string; role: string } {
+  const claims = payload(token) ?? {};
+  return {
+    name: typeof claims.sub === "string" ? claims.sub : "unknown",
+    role: typeof claims.role === "string" ? claims.role : "unknown",
+  };
 }

@@ -19,3 +19,8 @@ export function byUrgency(rows: QuestionRow[]): QuestionRow[] {
     (a, b) => Number(b.overdue) - Number(a.overdue) || b.age_hours - a.age_hours,
   );
 }
+
+/** How many questions are waiting for this role's approval: the sidebar badge. */
+export function waitingForRole(rows: QuestionRow[], role: string): number {
+  return rows.filter((row) => row.waiting_for.includes(role)).length;
+}

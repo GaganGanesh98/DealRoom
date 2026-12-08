@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { decide, TOKEN_COOKIE } from "@/lib/api";
+import { ApiError, decide, TOKEN_COOKIE } from "@/lib/api";
 import { checkToken } from "@/lib/token";
 
 export async function signIn(form: FormData) {
@@ -20,7 +20,17 @@ export async function signOut() {
   redirect("/login");
 }
 
-export async function decideAnswer(form: FormData) {
-  await decide(String(form.get("question_id")), form.get("approve") === "true");
-  revalidatePath("/");
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** Approve or reject a held answer. Returns a result instead of throwing, so the
+ *  button can show a toast either way. */
+export async function decideAnswer(questionId: string, approve: boolean): Promise<ActionResult> {
+  try {
+    await decide(questionId, approve);
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: `The API refused (${error.status}).` };
+    throw error; // includes Next.js redirects, which must propagate
+  }
+  revalidatePath("/", "layout"); // counts in the sidebar and tiles change too
+  return { ok: true };
 }
