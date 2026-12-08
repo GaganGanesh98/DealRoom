@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field
 from api.auth import User, require
 from api.dashboard import DashboardView, build_view, side_of, sla_hours
 from api.webhook import router as webhook_router
+from mcp_server.access import Scope
+from mcp_server.repository import DataRoomRepository, DocumentView
 from workflow.store import NotAllowed, WorkflowStore, released_answers
 
 app = FastAPI(title="Deal Room API")
@@ -77,3 +79,18 @@ def decide(question_id: str, decision: Decision,
 def dashboard(user: User = Depends(require("dashboard:read")),
               store: WorkflowStore = Depends(get_store)):
     return build_view(store.overview(), side_of(user.role), datetime.now(UTC), sla_hours())
+
+
+@app.get("/documents/{document_id}", response_model=DocumentView)
+def get_document(document_id: str, user: User = Depends(require("documents:read"))):
+    """One data-room document, for the source preview behind a citation.
+
+    The same repository and access rule as the MCP server: buyers get the buyer-facing
+    scope (summary only for summary_only, never_share does not exist for them); seller
+    staff get the internal scope. The filter runs in SQL, so hidden text never leaves Postgres.
+    """
+    scope = Scope.BUYER_FACING if side_of(user.role) == "buyer" else Scope.SELLER_INTERNAL
+    document = DataRoomRepository(os.environ["DATABASE_URL"], scope).get_document(document_id)
+    if document is None:
+        raise HTTPException(404, "document not found")  # same answer for hidden and missing
+    return document

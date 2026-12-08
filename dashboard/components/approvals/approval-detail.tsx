@@ -57,7 +57,7 @@ export function ApprovalDetail({ item }: { item: PendingAnswer }) {
           className="w-full resize-y rounded-md border bg-background p-3 leading-relaxed focus:outline-none focus:ring-2 focus:ring-accent/50" />
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Sources</span>
-          <Citations ids={item.citations} />
+          <Citations ids={item.citations} answer={draft} />
         </div>
       </div>
 
