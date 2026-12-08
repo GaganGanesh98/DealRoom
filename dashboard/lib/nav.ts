@@ -21,7 +21,10 @@ export function navItems(side: Side, role = ""): NavItem[] {
 /** The page title for the top bar, from the current path. */
 export function pageTitle(pathname: string): string {
   const all = [...navItems("seller", DOCUMENT_ROLES[0]), ...navItems("buyer")];
-  return all.find((item) => item.href === pathname)?.label ?? "Overview";
+  // Exact match first, then the section a sub-page belongs to (/documents/drive -> Documents).
+  const match = all.find((item) => item.href === pathname)
+    ?? all.find((item) => item.href !== "/" && pathname.startsWith(`${item.href}/`));
+  return match?.label ?? "Overview";
 }
 
 /** "seller_cfo" -> "Seller CFO", for the user card. */

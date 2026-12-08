@@ -8,19 +8,14 @@ import { FileUp, FolderUp, Loader2, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { uploadFile } from "@/app/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AccessLevel } from "@/lib/types";
 import { DEFAULT_LEVEL, formatSize, isClutter, LEVELS, problemWith, SUPPORTED } from "@/lib/upload";
 import { cn } from "@/lib/utils";
+import { RowStatus, type RowState } from "./row-status";
 import { filesFromDrop, filesFromInput, type PickedFile } from "./read-drop";
 
-type Row = PickedFile & {
-  key: string;
-  level: AccessLevel;
-  state: { kind: "ready" } | { kind: "skipped"; why: string } | { kind: "uploading" }
-    | { kind: "done"; documentId: string; visible: boolean } | { kind: "failed"; why: string };
-};
+type Row = PickedFile & { key: string; level: AccessLevel; state: RowState };
 
 export function UploadPanel() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -134,7 +129,7 @@ export function UploadPanel() {
                   className="rounded-md border bg-background px-2 py-1">
                   {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
                 </select>
-                <RowStatus row={row} />
+                <RowStatus state={row.state} level={row.level} />
                 {(row.state.kind === "ready" || row.state.kind === "skipped") && (
                   <button aria-label={`Remove ${row.path}`} disabled={busy}
                     onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
@@ -147,15 +142,4 @@ export function UploadPanel() {
       )}
     </div>
   );
-}
-
-function RowStatus({ row }: { row: Row }) {
-  const s = row.state;
-  if (s.kind === "ready") return <Badge>Ready</Badge>;
-  if (s.kind === "uploading") return <Badge><Loader2 className="size-3 animate-spin" />Uploading</Badge>;
-  if (s.kind === "done") {
-    const note = s.visible ? "visible to buyers" : row.level === "summary_only" ? "summary waiting for you" : "seller only";
-    return <Badge variant={s.visible || row.level === "never_share" ? "success" : "warning"}>{s.documentId} · {note}</Badge>;
-  }
-  return <Badge variant={s.kind === "skipped" ? "neutral" : "danger"} className="max-w-md whitespace-normal text-left">{s.why}</Badge>;
 }

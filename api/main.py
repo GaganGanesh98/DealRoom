@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from api.auth import User, require
 from api.dashboard import DashboardView, build_view, side_of, sla_hours
 from api.demo import router as demo_router
+from api.drive import router as drive_router
 from api.uploads import router as uploads_router
 from api.webhook import router as webhook_router
 from mcp_server.access import Scope
@@ -22,6 +23,7 @@ app = FastAPI(title="Deal Room API")
 app.include_router(webhook_router)
 app.include_router(demo_router)
 app.include_router(uploads_router)
+app.include_router(drive_router)
 
 
 @app.get("/health")

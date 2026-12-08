@@ -6,7 +6,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { checkToken, displayClaims } from "./token";
 import type {
-  AuditEntry, DashboardView, DocumentView, PendingAnswer, ReleasedAnswer, SummaryReview, UploadResult,
+  AccessLevel, AuditEntry, DashboardView, DocumentView, DriveFile, PendingAnswer, ReleasedAnswer,
+  SummaryReview, UploadResult,
 } from "./types";
 
 export const TOKEN_COOKIE = "dealroom_token";
@@ -86,6 +87,21 @@ export const decideSummary = ({ documentId, approve, summary, reason }: SummaryD
   call<{ status: string }>(`/summaries/${encodeURIComponent(documentId)}`, {
     method: "POST",
     body: JSON.stringify({ approve, summary: summary ?? null, reason: reason ?? null }),
+  });
+
+// Google Drive import (api/drive.py). The session id comes back from Google's sign-in
+// in the URL; on its own it is useless, because the API also checks the caller's token.
+export const driveConfigured = () =>
+  call<{ configured: boolean }>("/integrations/google/status").then((r) => r.configured);
+export const driveConsentUrl = () => call<{ url: string }>("/integrations/google/start").then((r) => r.url);
+
+export const driveFiles = (session: string, folder: string, recursive: boolean) =>
+  call<DriveFile[]>(`/integrations/google/files?${new URLSearchParams({ session, folder, recursive: String(recursive) })}`);
+
+export const driveImport = (input: { session: string; fileId: string; accessLevel: AccessLevel; path: string }) =>
+  call<UploadResult>("/integrations/google/import", {
+    method: "POST",
+    body: JSON.stringify({ session: input.session, file_id: input.fileId, access_level: input.accessLevel, path: input.path }),
   });
 
 /** Demo mode: the role switcher and "Try as" buttons. The API must have DEMO_MODE=true too. */

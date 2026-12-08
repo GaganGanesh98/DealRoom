@@ -1,16 +1,17 @@
 // Seller lawyer only: add documents to the data room and approve summaries.
-import { FileCheck } from "lucide-react";
+import { FileCheck, HardDrive } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SummaryReviews } from "@/components/documents/summary-reviews";
 import { UploadPanel } from "@/components/documents/upload-panel";
 import { EmptyState } from "@/components/empty-state";
-import { currentUser, getSummaryReviews } from "@/lib/api";
+import { currentUser, driveConfigured, getSummaryReviews } from "@/lib/api";
 import { DOCUMENT_ROLES } from "@/lib/nav";
 
 export default async function DocumentsPage() {
   const user = await currentUser();
   if (!user || !DOCUMENT_ROLES.includes(user.role)) notFound(); // the API would refuse anyway
-  const reviews = await getSummaryReviews();
+  const [reviews, drive] = await Promise.all([getSummaryReviews(), driveConfigured()]);
   return (
     <div className="space-y-8">
       <section className="space-y-4">
@@ -23,6 +24,12 @@ export default async function DocumentsPage() {
           </p>
         </div>
         <UploadPanel />
+        {drive && (
+          <Link href="/documents/drive"
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-muted">
+            <HardDrive className="size-4" />Import from Google Drive
+          </Link>
+        )}
       </section>
 
       <section className="space-y-4">

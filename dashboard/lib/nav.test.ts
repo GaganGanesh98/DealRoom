@@ -17,6 +17,7 @@ describe("pageTitle", () => {
   it("names known pages and falls back to Overview", () => {
     expect(pageTitle("/approvals")).toBe("Approvals");
     expect(pageTitle("/documents")).toBe("Documents");
+    expect(pageTitle("/documents/drive")).toBe("Documents");
     expect(pageTitle("/nowhere")).toBe("Overview");
   });
 });
