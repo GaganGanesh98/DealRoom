@@ -3,16 +3,30 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ApiError, decide, type DecisionInput, getDocument, getTrail, TOKEN_COOKIE } from "@/lib/api";
+import {
+  ApiError, decide, type DecisionInput, demoEnabled, demoToken, getDocument, getTrail, TOKEN_COOKIE,
+} from "@/lib/api";
 import type { AuditEntry, DocumentView } from "@/lib/types";
+import { isDemoRole } from "@/lib/nav";
 import { checkToken } from "@/lib/token";
+
+async function setToken(token: string) {
+  (await cookies()).set(TOKEN_COOKIE, token, {
+    httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/",
+  });
+}
 
 export async function signIn(form: FormData) {
   const checked = checkToken(String(form.get("token") ?? ""));
   if (!checked.ok) redirect(`/login?error=${checked.reason}`);
-  (await cookies()).set(TOKEN_COOKIE, checked.token, {
-    httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/",
-  });
+  await setToken(checked.token);
+  redirect("/");
+}
+
+/** Demo mode only: sign in as another role with a fresh one-hour token from the API. */
+export async function switchRole(role: string) {
+  if (!demoEnabled() || !isDemoRole(role)) redirect("/login");
+  await setToken(await demoToken(role));
   redirect("/");
 }
 

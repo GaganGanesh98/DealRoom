@@ -23,3 +23,10 @@ export function roleLabel(role: string): string {
     .map((word) => (word === "cfo" ? "CFO" : word[0].toUpperCase() + word.slice(1)))
     .join(" ");
 }
+
+/** The roles a demo visitor can switch between (not admin). Mirrors api/demo.py. */
+export const DEMO_ROLES = ["buyer_analyst", "buyer_partner", "seller_lawyer", "seller_cfo"] as const;
+
+export function isDemoRole(role: string): role is (typeof DEMO_ROLES)[number] {
+  return (DEMO_ROLES as readonly string[]).includes(role);
+}

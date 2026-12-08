@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navItems, pageTitle, roleLabel } from "./nav";
+import { isDemoRole, navItems, pageTitle, roleLabel } from "./nav";
 
 describe("navItems", () => {
   it("gives the seller approvals and the buyer answers", () => {
@@ -20,5 +20,12 @@ describe("roleLabel", () => {
     expect(roleLabel("seller_cfo")).toBe("Seller CFO");
     expect(roleLabel("buyer_analyst")).toBe("Buyer Analyst");
     expect(roleLabel("seller_lawyer")).toBe("Seller Lawyer");
+  });
+});
+
+describe("isDemoRole", () => {
+  it("allows the four deal roles but not admin", () => {
+    expect(isDemoRole("seller_cfo")).toBe(true);
+    expect(isDemoRole("admin")).toBe(false);
   });
 });

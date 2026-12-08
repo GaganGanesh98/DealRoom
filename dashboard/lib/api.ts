@@ -65,3 +65,18 @@ export const decide = ({ questionId, approve, editedAnswer, reason }: DecisionIn
     method: "POST",
     body: JSON.stringify({ approve, edited_answer: editedAnswer ?? null, reason: reason ?? null }),
   });
+
+/** Demo mode: the role switcher and "Try as" buttons. The API must have DEMO_MODE=true too. */
+export const demoEnabled = () => process.env.DEMO_MODE === "true";
+
+/** A short-lived token for a role, from POST /demo/token. Needs no token itself. */
+export async function demoToken(role: string): Promise<string> {
+  const response = await fetch(`${API_URL}/demo/token`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  if (!response.ok) throw new ApiError(response.status, await response.text());
+  return ((await response.json()) as { token: string }).token;
+}
