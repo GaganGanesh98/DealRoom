@@ -17,6 +17,7 @@ dependencies = [
     "a2a-sdk[http-server]>=0.3,<0.4",
     "uvicorn>=0.30",
     "fastapi>=0.110",
+    "python-multipart>=0.0.20",  # FastAPI needs it to read file uploads
     "pyjwt>=2.8",
     "langfuse>=5.3,<6",
     # Text extraction for uploads

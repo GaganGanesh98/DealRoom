@@ -32,3 +32,14 @@ CREATE TABLE IF NOT EXISTS chunks (
     PRIMARY KEY (document_id, position),
     CHECK ((kind = 'summary') = (position = 0))
 );
+
+-- Where a document came from. Seeded documents have source 'seed' and no uploader.
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS source      text NOT NULL DEFAULT 'seed';
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS sha256      text;  -- of the uploaded file
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS uploaded_by text;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS uploaded_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS documents_sha256 ON documents (sha256);
+
+-- Uploaded documents are numbered DR-101, DR-102 ...; DR-001 to DR-040 are the seed.
+-- Keeping the DR- prefix matters: redaction and highlighting skip "DR-<digits>" as ids.
+CREATE SEQUENCE IF NOT EXISTS document_seq START 101;
