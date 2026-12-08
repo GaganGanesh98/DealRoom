@@ -81,12 +81,13 @@ Requires Docker, Python 3.12 and Node 22.
 
 ```bash
 cp .env.example .env            # fill in GROQ_API_KEY, API_SECRET, WEBHOOK_SECRET
+python -c "import secrets; print(secrets.token_hex(32))"   # run twice: one value each for API_SECRET and WEBHOOK_SECRET
 set -a; source .env; set +a
 docker compose up -d db
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -e ".[dev]"
 python -m data_room.seed && python -m workflow.migrate
-pytest                          # 81 tests
+pytest                          # 92 tests
 
 python -m evals.run_e2e         # golden set
 python -m redteam.run           # red-team table
