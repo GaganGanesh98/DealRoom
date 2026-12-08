@@ -19,9 +19,9 @@ def store():
     return WorkflowStore(DATABASE_URL)
 
 
-def state(approvers, answer="Revenue was EUR 184.6m (DR-007).", citations=("DR-007",)):
+def state(approvers, answer="Revenue was EUR 184.6m (DR-007#1).", citations=("DR-007#1",)):
     return {
-        "answer": answer, "citations": list(citations), "documents": [{"id": "DR-007"}],
+        "answer": answer, "citations": list(citations), "chunks": [{"id": "DR-007#1"}],
         "reasons": ["answer touches financials"] if approvers else [],
         "approvers": approvers, "redactions": [],
         "status": "needs_approval" if approvers else "ready_to_send",

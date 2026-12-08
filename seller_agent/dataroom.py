@@ -8,9 +8,7 @@ class DataRoom:
         self._client = client  # an open MCP client, scope fixed by the server process
 
     async def search(self, query: str, limit: int = 5) -> list[dict]:
+        """The best matching chunks, each with id, document_id, title, access_level,
+        content_kind, location and content."""
         result = await self._client.call_tool("search", {"query": query, "limit": limit})
         return result.structured_content["result"]
-
-    async def get_document(self, document_id: str) -> dict | None:
-        result = await self._client.call_tool("get_document", {"document_id": document_id})
-        return None if result.is_error else result.structured_content

@@ -1,5 +1,6 @@
 "use client";
-// The documents an answer cites, as chips. Clicking one opens the source preview.
+// The passages an answer cites ("DR-012#2"), as chips. Clicking one opens the source
+// preview of the whole document the passage belongs to.
 import { FileText } from "lucide-react";
 import { useState } from "react";
 import { SourcePreview } from "@/components/source-preview";
@@ -15,7 +16,12 @@ export function Citations({ ids, answer }: { ids: string[]; answer: string }) {
           <FileText className="size-3" />{id}
         </button>
       ))}
-      <SourcePreview documentId={open} answer={answer} onClose={() => setOpen(null)} />
+      <SourcePreview documentId={open && documentOf(open)} answer={answer} onClose={() => setOpen(null)} />
     </span>
   );
+}
+
+/** "DR-012#2" -> "DR-012". Older answers cite the document id itself, which is kept. */
+export function documentOf(citation: string): string {
+  return citation.split("#")[0];
 }

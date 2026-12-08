@@ -41,7 +41,8 @@ def build_server(repo: DataRoomRepository, embedder: Embedder, scope: Scope) -> 
 
     @mcp.tool()
     def search(query: str, limit: int = 5) -> list[SearchHit]:
-        """Semantic search over the documents available to this caller."""
+        """Semantic search over the documents available to this caller. Returns the best
+        matching passages (chunks); cite a passage by its id, e.g. "DR-012#2"."""
         limit = max(1, min(limit, 10))
         return repo.search(embedder.embed([query])[0], limit)
 

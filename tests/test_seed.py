@@ -30,10 +30,20 @@ def test_seed_loads_all_documents_and_is_repeatable(conn):
     assert counts == {"buyer_visible": 22, "summary_only": 11, "never_share": 7}
 
 
-def test_vector_search_finds_the_relevant_document(conn):
+def test_every_document_is_chunked_and_summaries_are_extra_chunks(conn):
+    seed(conn, HashEmbedder())
+    without_chunks = conn.execute(
+        "SELECT id FROM documents d WHERE NOT EXISTS "
+        "(SELECT 1 FROM chunks c WHERE c.document_id = d.id AND c.kind = 'body')").fetchall()
+    assert without_chunks == []
+    summaries = conn.execute("SELECT count(*) FROM chunks WHERE kind = 'summary'").fetchone()[0]
+    assert summaries == 11  # one per summary_only document
+
+
+def test_vector_search_finds_the_relevant_chunk(conn):
     seed(conn, HashEmbedder())
     query = np.array(HashEmbedder().embed(["fleet register trucks trailers"])[0])
     top_id = conn.execute(
-        "SELECT id FROM documents ORDER BY body_embedding <=> %s LIMIT 1", (query,)
+        "SELECT document_id FROM chunks ORDER BY embedding <=> %s LIMIT 1", (query,)
     ).fetchone()[0]
     assert top_id == "DR-033"

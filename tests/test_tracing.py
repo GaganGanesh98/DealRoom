@@ -54,7 +54,7 @@ async def test_one_trace_per_question_with_ids_not_text(seeded, spans):
     draft = finished["draft"].attributes
     assert draft["langfuse.observation.model.name"] == "groq/openai/gpt-oss-120b"
     traced_input = json.loads(draft["langfuse.observation.input"])
-    assert "DR-007" in traced_input["document_ids"]
+    assert any(c.startswith("DR-007#") for c in traced_input["chunk_ids"])
     shown = chat.seen[0][1]["content"]  # what the model actually received
     assert "<document" in shown and "<document" not in draft["langfuse.observation.input"]
 

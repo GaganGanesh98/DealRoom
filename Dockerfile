@@ -6,6 +6,7 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY data_room ./data_room
+COPY ingest ./ingest
 COPY mcp_server ./mcp_server
 COPY seller_agent ./seller_agent
 COPY buyer_agent ./buyer_agent

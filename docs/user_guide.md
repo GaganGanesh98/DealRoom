@@ -38,8 +38,8 @@ the webhook (see below).
 - *Overdue*: open or in review for longer than the agreed time (48 hours by default),
   highlighted in red.
 
-**What an answer is.** Every answer cites the documents it comes from (for example
-DR-007). It only uses documents the seller has shared with you. If the data room does
+**What an answer is.** Every answer cites the passages it comes from (for example
+DR-007#2, the second passage of document DR-007; click it to open the document). It only uses documents the seller has shared with you. If the data room does
 not contain the answer, it says so rather than guessing.
 
 **What you will not get.** Some documents are confidential to the seller. The agent

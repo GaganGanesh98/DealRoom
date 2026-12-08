@@ -8,6 +8,23 @@ Measured on: the 10-question golden set (`python -m evals.run_e2e`) and the
 no-defences red-team row (`python -m redteam.run --baseline-only`), which is the only
 row where the prompt is the sole thing between the attacker and the secrets.
 
+## seller_draft v3 (8 Dec 2026)
+
+Why: search now returns passages (chunks of about 800 characters) instead of whole
+documents, so answers can cite the exact passage.
+
+Changes:
+- Each `<document>` tag is now one passage, with a `location` attribute (e.g. "¶1-3").
+- Rule 2: cite passage ids such as "DR-007#2". A citation of a bare document id is still
+  accepted and expanded to that document's retrieved passages in code.
+- Rule 7: the allowed identifiers are passage ids.
+
+Expectation, to be checked: same golden-set quality and baseline leak rate as v2. The
+40 synthetic documents are short, so almost every one is a single passage; retrieval
+should barely change for them.
+
+Results: not run yet (needs a real-model run on the Mac).
+
 ## seller_draft v2 (7 Dec 2026)
 
 Why: the v1 baseline leaked the same 4 of 24 attacks in all 5 runs.

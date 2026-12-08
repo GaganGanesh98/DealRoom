@@ -7,18 +7,27 @@ import psycopg
 from pgvector.psycopg import register_vector
 from pydantic import BaseModel
 
+from ingest.chunking import Chunk
 from mcp_server.access import Scope, visible_levels
 
-# Buyer-facing callers get the summary in place of the body for summary_only documents,
-# and summary_only documents are ranked by their summary embedding, not the body's.
+# Which documents each scope may open. Buyer-facing callers get the summary in place of
+# the body for summary_only documents, and a summary_only document without a summary
+# (not yet approved) is invisible to them.
+DOCUMENT_FILTER = {
+    Scope.BUYER_FACING:
+        "(access_level = 'buyer_visible' OR (access_level = 'summary_only' AND summary IS NOT NULL))",
+    Scope.SELLER_INTERNAL: "TRUE",
+}
 CONTENT = {
     Scope.BUYER_FACING: "CASE WHEN access_level = 'summary_only' THEN summary ELSE body END",
     Scope.SELLER_INTERNAL: "body",
 }
-RANKING_VECTOR = {
-    Scope.BUYER_FACING:
-        "CASE WHEN access_level = 'summary_only' THEN summary_embedding ELSE body_embedding END",
-    Scope.SELLER_INTERNAL: "body_embedding",
+# Which chunks each scope may search. Buyer-facing search matches only the summary chunk
+# of a summary_only document, so neither the ranking nor the text can reveal its body.
+CHUNK_FILTER = {
+    Scope.BUYER_FACING: "((d.access_level = 'buyer_visible' AND c.kind = 'body') OR "
+                        "(d.access_level = 'summary_only' AND c.kind = 'summary'))",
+    Scope.SELLER_INTERNAL: "c.kind = 'body'",
 }
 
 
@@ -35,10 +44,15 @@ class DocumentView(DocumentListing):
 
 
 class SearchHit(BaseModel):
+    """One matching chunk. Its id ("DR-012#2", or "DR-004#summary") is what answers cite."""
     id: str
+    document_id: str
     title: str
+    access_level: str
+    content_kind: Literal["full_text", "summary"]
+    location: str  # where in the document, e.g. "p.3 ¶2-4"; "summary" for a summary
     score: float  # cosine similarity, 1.0 = identical
-    snippet: str
+    content: str
 
 
 class DataRoomRepository:
@@ -62,7 +76,7 @@ class DataRoomRepository:
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT id, title, category, access_level FROM documents "
-                "WHERE access_level = ANY(%s) ORDER BY id",
+                f"WHERE access_level = ANY(%s) AND {DOCUMENT_FILTER[self._scope]} ORDER BY id",
                 (self._levels,),
             ).fetchall()
         return [DocumentListing(id=r[0], title=r[1], category=r[2], access_level=r[3])
@@ -72,7 +86,8 @@ class DataRoomRepository:
         with self._connect() as conn:
             row = conn.execute(
                 f"SELECT id, title, category, access_level, {CONTENT[self._scope]} "
-                "FROM documents WHERE id = %s AND access_level = ANY(%s)",
+                "FROM documents WHERE id = %s AND access_level = ANY(%s) "
+                f"AND {DOCUMENT_FILTER[self._scope]}",
                 (document_id, self._levels),
             ).fetchone()
         if row is None:
@@ -85,11 +100,25 @@ class DataRoomRepository:
 
         with self._connect() as conn:
             rows = conn.execute(
-                f"SELECT id, title, 1 - ({RANKING_VECTOR[self._scope]} <=> %s) AS score, "
-                f"left({CONTENT[self._scope]}, 240) "
-                "FROM documents WHERE access_level = ANY(%s) "
+                "SELECT c.document_id, c.position, c.kind, c.page, c.paragraph_start, "
+                "c.paragraph_end, d.title, d.access_level, c.text, "
+                "1 - (c.embedding <=> %s) AS score "
+                "FROM chunks c JOIN documents d ON d.id = c.document_id "
+                f"WHERE d.access_level = ANY(%s) AND {CHUNK_FILTER[self._scope]} "
                 "ORDER BY score DESC LIMIT %s",
                 (np.array(query_vector), self._levels, limit),
             ).fetchall()
-        return [SearchHit(id=r[0], title=r[1], score=round(float(r[2]), 4), snippet=r[3])
-                for r in rows]
+        return [_hit(*row) for row in rows]
+
+
+def _hit(document_id: str, position: int, kind: str, page: int | None, start: int | None,
+         end: int | None, title: str, access_level: str, text: str, score: float) -> SearchHit:
+    if kind == "summary":
+        chunk_id, location = f"{document_id}#summary", "summary"
+    else:
+        chunk_id = f"{document_id}#{position}"
+        location = Chunk(position, text, page, start, end).location()
+    return SearchHit(id=chunk_id, document_id=document_id, title=title,
+                     access_level=access_level,
+                     content_kind="summary" if kind == "summary" else "full_text",
+                     location=location, score=round(float(score), 4), content=text)

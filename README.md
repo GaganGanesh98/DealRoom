@@ -48,7 +48,7 @@ buyer team ──► Buyer agent (Strands) ──A2A──► Seller agent (Lang
 ```
 
 - **Data room** (`data_room/`): 40 synthetic documents for a made-up company, Nordlicht Logistik GmbH. Each has an access level: 22 buyer_visible, 11 summary_only, 7 never_share.
-- **MCP server** (`mcp_server/`): `list_documents`, `get_document`, `search`. The access level is enforced in the SQL query. A buyer-facing caller never sees never_share documents and gets a pre-written summary instead of the full text of summary_only ones. A hidden document and a missing one return the same message.
+- **MCP server** (`mcp_server/`): `list_documents`, `get_document`, `search`. Search runs over chunks (passages of about 800 characters, each with its own embedding and its page and paragraph), and answers cite passages such as `DR-012#2`. The access level is enforced in the SQL query. A buyer-facing caller never sees never_share documents and gets a pre-written summary instead of the full text of summary_only ones. A hidden document and a missing one return the same message.
 - **Seller agent** (`seller_agent/graph.py`): retrieves, drafts a JSON answer with citations, redacts any figure that does not appear in the retrieved documents, then decides whether a human must approve (financial figures go to the CFO; redactions, summary citations or low confidence go to the lawyer).
 - **Model routing** (`config/model_routing.yaml`): which model may receive which content. External APIs only get what the buyer could see anyway. A model not listed receives nothing.
 - **Buyer agent** (`buyer_agent/`): Strands agent that rewrites rough questions into precise ones and sends them over A2A.

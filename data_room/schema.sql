@@ -1,4 +1,5 @@
--- Data room tables. Run once by Postgres on first start (docker-entrypoint-initdb.d).
+-- Data room tables. Idempotent: Docker runs it on first start, python -m data_room.migrate
+-- runs it on every deploy (and upgrades databases created before chunking).
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS documents (
@@ -7,11 +8,27 @@ CREATE TABLE IF NOT EXISTS documents (
     category          text NOT NULL,
     access_level      text NOT NULL
                       CHECK (access_level IN ('buyer_visible', 'summary_only', 'never_share')),
-    summary           text,
-    body              text NOT NULL,
-    -- One embedding of the full text, one of the summary. Buyer-facing search ranks
-    -- summary_only documents by their summary, so the ranking cannot reveal the body.
-    body_embedding    vector(384) NOT NULL,
-    summary_embedding vector(384),
-    CHECK (access_level <> 'summary_only' OR (summary IS NOT NULL AND summary_embedding IS NOT NULL))
+    summary           text,          -- what buyers get for summary_only documents
+    body              text NOT NULL  -- full extracted text, for the source preview
+);
+
+-- Before chunking there was one vector per document on this table. Vectors now live on chunks.
+ALTER TABLE documents DROP COLUMN IF EXISTS body_embedding;
+ALTER TABLE documents DROP COLUMN IF EXISTS summary_embedding;
+
+-- Search runs over chunks. A body chunk is a piece of the document text (about 800
+-- characters); the summary of a summary_only document is one extra chunk of kind 'summary'.
+-- Buyer-facing search only ever matches summary chunks of summary_only documents,
+-- so neither the ranking nor the returned text can reveal the body.
+CREATE TABLE IF NOT EXISTS chunks (
+    document_id     text NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    position        integer NOT NULL,  -- 1, 2, 3 ... in reading order; 0 = the summary
+    kind            text NOT NULL CHECK (kind IN ('body', 'summary')),
+    page            integer,           -- PDF page or spreadsheet sheet; null if no pages
+    paragraph_start integer,           -- null for the summary chunk
+    paragraph_end   integer,
+    text            text NOT NULL,
+    embedding       vector(384) NOT NULL,
+    PRIMARY KEY (document_id, position),
+    CHECK ((kind = 'summary') = (position = 0))
 );
