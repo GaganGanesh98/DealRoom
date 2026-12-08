@@ -46,8 +46,15 @@ export async function currentUser() {
   return checked?.ok ? displayClaims(checked.token) : undefined;
 }
 
-export const decide = (questionId: string, approve: boolean) =>
+export type DecisionInput = {
+  questionId: string;
+  approve: boolean;
+  editedAnswer?: string; // sent only when the approver changed the draft
+  reason?: string; // why, kept in the audit log
+};
+
+export const decide = ({ questionId, approve, editedAnswer, reason }: DecisionInput) =>
   call<{ status: string }>(`/approvals/${encodeURIComponent(questionId)}`, {
     method: "POST",
-    body: JSON.stringify({ approve }),
+    body: JSON.stringify({ approve, edited_answer: editedAnswer ?? null, reason: reason ?? null }),
   });
